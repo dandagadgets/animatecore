@@ -1,0 +1,77 @@
+# Ali (Godot 4)
+
+The desktop version of **Ali**, an open-world adventure in a Lahore-inspired city. It's built with Godot 4.4 and its Forward+ renderer.
+
+## Play
+
+Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next to it. To build it yourself, see [Building](#building).
+
+## What's in it
+
+- **Graphics:** Forward+ rendering with:
+  - a physically based sky (clouds, sun, moon, stars) that also lights the scene
+  - 4-split soft sun shadows
+  - SSAO, SSIL and screen-space reflections
+  - volumetric fog and haze
+  - ACES tone mapping and glow
+  - optional SDFGI global illumination on the Ultra setting
+- **Night:** window and sign lights, street lamps, bazaar string lights and headlights.
+- **The city:** generated once by the web version in `../ali` and exported to glTF (`assets/models`), with layout data in JSON (`assets/data/world.json`).
+- **People:** skinned glTF characters with procedural walk, run, sit, drive and talk poses.
+- **Gameplay:** traffic that drives on the left and honks, pedestrians who react, pigeons, kites and cheels in the sky.
+- **Missions:** Garam Naan, Rickshaw Wala, Gali Cricket and the 15 lost kites, plus chai, the darzi and the Minar-e-Pakistan view.
+- **Interface:** HUD, round minimap, big map, dialogue with Roman Urdu and English, speech bubbles, a title screen and a pause menu with graphics quality (Low, Medium, High or Ultra), music and sound settings.
+- **Controls:** keyboard and mouse, plus gamepad.
+- **Saving:** the game saves automatically to `user://ali_save.json`.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `scripts/main.gd` | Game hub: player, camera, input, interactions, saving, title/pause flow, test hooks |
+| `scripts/day_night.gd` | Environment, sun and moon, sky parameters, night lights |
+| `scripts/scenery.gd` | City, trees (MultiMesh with wind shader), water, wires, kites, birds |
+| `scripts/person.gd` | Rigged characters and procedural animation |
+| `scripts/vehicles.gd` | Vehicle models, driving physics, traffic AI |
+| `scripts/npcs.gd` | Pedestrians, standing and sitting NPCs, pigeons |
+| `scripts/missions.gd`, `scripts/cricket.gd` | Missions, kites and the cricket mini-game |
+| `scripts/hud.gd` | All 2D interface |
+| `scripts/audio.gd` | Music, ambience, engines and effects |
+| `shaders/` | Sky, water, leaves and marker shaders |
+| `tools/` | Script that re-exports the city, characters and vehicles from the web version |
+
+## Building
+
+You need Godot 4.4.1 with the export templates installed.
+
+Windows:
+
+```bash
+godot --headless --path . --export-release "Windows Desktop" build/windows/Ali.exe
+```
+
+Linux:
+
+```bash
+godot --headless --path . --export-release "Linux" build/linux/Ali.x86_64
+```
+
+## Testing
+
+These run without a window. Arguments after `--` are read by `main.gd`.
+
+Quick start-up check:
+
+```bash
+godot --headless --path . -- test=smoke fresh
+```
+
+Plays through every mission:
+
+```bash
+godot --headless --path . -- test=missions fresh
+```
+
+To render a screenshot, pass `play at=x,z,yaw,pitch hour=H` and add `--write-movie shot.png --quit-after 10`.
+
+Music and sound effects were generated with Astrocade's AI.

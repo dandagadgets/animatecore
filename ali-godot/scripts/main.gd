@@ -1,0 +1,604 @@
+extends Node3D
+## ALI - game hub: player, camera, input, interactions, saving, title/pause flow and test hooks.
+
+const KAMEEZ_COUNT := 9
+const SAVE_PATH := "user://ali_save.json"
+
+class Player:
+	var x := 0.0
+	var z := 0.0
+	var y := 0.0
+	var vx := 0.0
+	var vz := 0.0
+	var vy := 0.0
+	var heading := 0.0
+	var model: Person
+	var vehicle = null
+
+var W := WorldData.new()
+var dn := DayNight.new()
+var scen := Scenery.new()
+var vehicles := Vehicles.new()
+var npcs := Npcs.new()
+var missions := Missions.new()
+var hud: Hud
+var audio: AudioMgr
+var cam: Camera3D
+var player := Player.new()
+var models_json: Dictionary
+var mode := "loading"
+var time := 0.0
+var hour := 9.0
+var money := 500
+var chai_t := 0.0
+var kameez_i := 0
+var quality := 2
+var cam_yaw := 0.0
+var cam_pitch := 0.3
+var cam_dist := 5.6
+var cam_manual := 0.0
+var cam_k := 1.0
+var shake := 0.0
+var cine_t := 0.0
+var save_t := 0.0
+var has_save := false
+var jump_hit := false
+var args := {}
+var test_frames := 0
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_setup_input()
+	W.load_from("res://assets/data/world.json")
+	models_json = U.load_json("res://assets/data/models.json")
+	quality = int(args.get("q", "2"))
+	dn.build(self, quality)
+	scen.build(self, W, dn)
+	cam = Camera3D.new()
+	cam.fov = 62
+	cam.far = 1500
+	cam.near = 0.15
+	add_child(cam)
+	audio = AudioMgr.new()
+	add_child(audio)
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup(self)
+	vehicles.setup(self, W, self, models_json)
+	for p in W.data["parked"]:
+		vehicles.add(p["type"], p["x"], p["z"], p["h"], randi() % 6 if p["type"] != "bike" else 0)
+	for v in vehicles.list:
+		vehicles.add_headlights(v)
+	vehicles.spawn_traffic(int(args.get("traffic", "24")))
+	npcs.setup(self, W, self, models_json)
+	npcs.spawn_peds(int(args.get("peds", "80")))
+	npcs.build_pigeons(W.data["pigeonSpots"])
+	make_ali()
+	missions.setup(self, self)
+	load_game()
+	set_quality(quality)
+	mode = "title"
+	hud.show_title(has_save)
+	if args.has("play"):
+		title_play(false)
+	if args.has("at"):
+		var v := String(args["at"]).split(",")
+		player.x = float(v[0]); player.z = float(v[1]); cam_yaw = float(v[2]); player.heading = cam_yaw
+		if v.size() > 3: cam_pitch = float(v[3])
+		if v.size() > 4: cam_dist = float(v[4])
+	if args.has("hour"):
+		hour = float(args["hour"])
+	if args.has("drive"):
+		var best = missions.nearest_free(args["drive"])
+		if best != null:
+			best.x = player.x; best.z = player.z; best.heading = cam_yaw
+			vehicles.update_circles(best)
+			enter_vehicle(best)
+	if args.has("hidehud"):
+		hud.hud.visible = false
+
+func _setup_input() -> void:
+	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P]}
+	for a in keys:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a, 0.2)
+		for k in keys[a]:
+			var e := InputEventKey.new()
+			e.physical_keycode = k
+			InputMap.action_add_event(a, e)
+	var axes := {"fwd": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0], "left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0]}
+	for a in axes:
+		var j := InputEventJoypadMotion.new()
+		j.axis = axes[a][0]; j.axis_value = axes[a][1]
+		InputMap.action_add_event(a, j)
+	var buttons := {"jump": JOY_BUTTON_A, "act": JOY_BUTTON_X, "horn": JOY_BUTTON_Y, "run": JOY_BUTTON_B, "map": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
+	for a in buttons:
+		var b := InputEventJoypadButton.new()
+		b.button_index = buttons[a]
+		InputMap.action_add_event(a, b)
+
+func make_ali() -> void:
+	var old: Person = player.model
+	var m := Person.make("ali_%d" % (kameez_i % KAMEEZ_COUNT), 1.0)
+	if old != null:
+		var par := old.root.get_parent()
+		par.remove_child(old.root)
+		par.add_child(m.root)
+		m.root.transform = old.root.transform
+		old.root.queue_free()
+	else:
+		add_child(m.root)
+	player.model = m
+
+func place_at_home() -> void:
+	if player.vehicle != null:
+		exit_vehicle(true)
+	var H: Dictionary = W.data["homeDoor"]
+	player.x = H["x"] + 8.0; player.z = H["z"] + 2.4
+	player.heading = -PI / 2 - 0.25
+	cam_yaw = player.heading
+
+func new_game() -> void:
+	money = 500; hour = 9.0; missions.done = {}; missions.apply_kites([]); kameez_i = 0
+	make_ali(); place_at_home(); hud.money(money, 0); save()
+
+func save_state() -> Dictionary:
+	var v = player.vehicle
+	return {"v": 1, "money": money, "hour": hour, "done": missions.done, "kites": missions.kites_found, "kameez": kameez_i, "x": v.x if v != null else player.x, "z": v.z if v != null else player.z}
+
+func save() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(save_state()))
+
+func load_game() -> void:
+	place_at_home()
+	var d = U.load_json(SAVE_PATH) if not args.has("fresh") else null
+	has_save = d != null
+	if d == null:
+		hud.money(money, 0)
+		return
+	money = int(d.get("money", 500)); hour = float(d.get("hour", 9.0)); missions.done = d.get("done", {})
+	missions.apply_kites(d.get("kites", [])); kameez_i = int(d.get("kameez", 0))
+	make_ali()
+	var fs := W.free_spot(float(d.get("x", player.x)), float(d.get("z", player.z)), 0.5)
+	player.x = fs.x; player.z = fs.y
+	hud.money(money, 0)
+
+func set_quality(q: int) -> void:
+	quality = q
+	dn.apply_quality(q)
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else (Viewport.MSAA_2X if q < 3 else Viewport.MSAA_4X)
+	vp.scaling_3d_scale = 0.75 if q == 0 else 1.0
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q <= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+
+func title_play(fresh: bool) -> void:
+	if mode != "title":
+		return
+	if fresh:
+		new_game()
+	hud.title.visible = false
+	hud.hud.visible = not args.has("hidehud")
+	mode = "play"
+	cam_yaw = player.heading
+	audio.start()
+	if not args.has("nocapture"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not missions.done.get("naan", false):
+		missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jao", "Ammi is calling you, go home")
+	hud.toast("Lahore mein khush aamdeed!", "WASD chalo · Shift bhaago · E baat karo / gaari · M naqsha", Color("ffcc00"), 5.0)
+
+func add_money(n: int) -> void:
+	money = maxi(0, money + n)
+	hud.money(money, n)
+	if n > 0:
+		audio.play("coins", 0.6)
+
+func boost_mult() -> float:
+	return 0.0
+
+func on_crash(impact: float) -> void:
+	audio.play("crash", 0.8)
+	shake = maxf(shake, minf(1.0, impact / 15.0))
+	missions.on_crash()
+
+func push_player(x: float, z: float) -> void:
+	player.x = x; player.z = z
+
+func enter_vehicle(v) -> void:
+	player.vehicle = v
+	v.parked = false; v.occupied = true; v.speed = 0.0
+	var r := player.model.root
+	r.get_parent().remove_child(r)
+	v.node.add_child(r)
+	r.position = v.def["seat"]
+	r.rotation = Vector3.ZERO
+	player.model.anim(0.0, 0.0, "drive", 0.0)
+	cam_yaw = v.heading
+	audio.horn(v.def["horn"], 0.6)
+	var nm := "Rickshaw" if v.type == "rickshaw" else ("Motorcycle" if v.type == "bike" else "Gaari")
+	hud.toast(nm, "W/S chalao · A/D mudo · Space brake · H horn · E utro", Color("ffcc00"), 2.2)
+
+func exit_vehicle(force: bool = false) -> void:
+	var v = player.vehicle
+	if v == null:
+		return
+	if not force and absf(v.speed) > 5.0:
+		return
+	var r := player.model.root
+	v.node.remove_child(r)
+	add_child(r)
+	var lx := cos(v.heading)
+	var lz := -sin(v.heading)
+	var off: float = v.def["wid"] / 2.0 + 0.7
+	var x: float = v.x + lx * off
+	var z: float = v.z + lz * off
+	if W.blocked(x, z, 0.4):
+		x = v.x - lx * off; z = v.z - lz * off
+	var fs := W.free_spot(x, z, 0.4)
+	player.x = fs.x; player.z = fs.y; player.heading = v.heading; player.vx = 0.0; player.vz = 0.0
+	v.speed = 0.0; v.parked = true; v.occupied = false
+	player.vehicle = null
+
+# ---------- interactions ----------
+func interactions() -> Array:
+	var out: Array = missions.interactions()
+	var P := W.places
+	var dh: Dictionary = P["dhaba"]
+	out.append({"x": dh["x"], "z": dh["z"], "r": 3.0, "label": "Chai piyo (Rs 30)", "act": buy.bind(30, "chai"), "veh": false})
+	var dz: Dictionary = P["darzi"]
+	out.append({"x": dz["x"], "z": dz["z"], "r": 3.0, "label": "Naya jora silwao (Rs 150)", "act": buy.bind(150, "darzi"), "veh": false})
+	var mn: Dictionary = P["minar"]
+	out.append({"x": mn["x"], "z": mn["z"], "r": 4.0, "label": "Minar ke upar jao (Rs 50)", "act": buy.bind(50, "minar"), "veh": false})
+	if player.vehicle == null:
+		for v in vehicles.list:
+			if not v.traffic and not v.occupied:
+				var d := U.dist(v.x, v.z, player.x, player.z)
+				if d < v.def["len"] / 2.0 + 1.6:
+					var nm := "Rickshaw chalao" if v.type == "rickshaw" else ("Motorcycle chalao" if v.type == "bike" else "Gaari chalao")
+					out.append({"x": v.x, "z": v.z, "r": 99.0, "label": nm, "act": enter_vehicle.bind(v), "veh": false, "d": d - 1.0})
+	return out
+
+func buy(cost: int, what: String) -> void:
+	if money < cost:
+		hud.toast("Paise kam hain!", "Not enough rupees: kuch kamao pehle", Color("d7263d"))
+		return
+	add_money(-cost)
+	if what == "chai":
+		chai_t = 60.0
+		hud.toast("Kadak chai!", "Ali ki raftaar tez  ·  60s", Color("00a19a"))
+		hud.say(func() -> Vector3: return Vector3(player.x, 2.4, player.z), "Waah! Mazaa aa gaya!", "Wow, that hits the spot!")
+	elif what == "darzi":
+		kameez_i += 1
+		make_ali()
+		audio.play("kite_pickup", 0.7)
+		hud.toast("Naya jora!", "Kya baat hai, dulha lag rahe ho!", Color("2b59c3"))
+		save()
+	elif what == "minar":
+		mode = "cine"; cine_t = 0.0
+		hud.toast("Minar-e-Pakistan", "Lahore ka nazara", Color("01411c"), 2.5)
+
+func pick_interaction():
+	var v = player.vehicle
+	var x: float = v.x if v != null else player.x
+	var z: float = v.z if v != null else player.z
+	var best = null
+	var bd := 1e9
+	for c in interactions():
+		if v != null and not c["veh"]:
+			continue
+		var d: float = c["d"] if c.has("d") else U.dist(c["x"], c["z"], x, z)
+		var r: float = 9.0 if c["r"] == 99.0 else c["r"]
+		if d < r and d < bd:
+			bd = d; best = c
+	if best == null and v != null and absf(v.speed) < 5.0:
+		best = {"label": "Utro", "act": exit_vehicle.bind(false)}
+	return best
+
+func action() -> void:
+	if hud.dialog_open:
+		hud.dialog_next(); return
+	if Time.get_ticks_msec() - hud.dialog_closed_at < 450:
+		return
+	if mode == "cricket":
+		missions.cricket.swing(); return
+	if mode != "play":
+		return
+	var c = pick_interaction()
+	if c != null:
+		(c["act"] as Callable).call()
+
+func horn() -> void:
+	if player.vehicle != null:
+		audio.horn(player.vehicle.def["horn"])
+	else:
+		hud.say(func() -> Vector3: return Vector3(player.x, 2.35, player.z), U.pick(["Oye!", "Oye hoye!", "Chalo bhai!"]), "")
+
+# ---------- input ----------
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and mode in ["play", "cricket"]:
+		cam_yaw -= e.relative.x * 0.0035
+		cam_pitch = clampf(cam_pitch + e.relative.y * 0.0028, 0.05, 1.15)
+		cam_manual = 2.2
+	elif e is InputEventMouseButton and e.pressed:
+		if mode == "cricket" and e.button_index == MOUSE_BUTTON_LEFT:
+			missions.cricket.swing()
+		elif mode == "play" and not hud.pause_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not args.has("nocapture"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cam_dist = clampf(cam_dist - 0.4, 3.0, 12.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cam_dist = clampf(cam_dist + 0.4, 3.0, 12.0)
+
+func _poll_actions() -> void:
+	if mode == "title":
+		if Input.is_action_just_pressed("act") or Input.is_action_just_pressed("jump"):
+			title_play(false)
+		return
+	if Input.is_action_just_pressed("pause"):
+		if hud.bigmap.visible:
+			hud.toggle_map()
+		else:
+			hud.toggle_pause()
+	if hud.pause_open:
+		return
+	if Input.is_action_just_pressed("map"):
+		hud.toggle_map()
+	if Input.is_action_just_pressed("act"):
+		action()
+	if Input.is_action_just_pressed("jump"):
+		if hud.dialog_open:
+			hud.dialog_next()
+		elif mode == "cricket":
+			missions.cricket.swing()
+		else:
+			jump_hit = true
+	if Input.is_action_just_pressed("horn"):
+		horn()
+
+# ---------- frame ----------
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	_poll_actions()
+	var paused := hud.pause_open
+	if not paused:
+		time += dt
+		if mode in ["play", "cricket", "cine"] and not args.has("freeze"):
+			hour = fmod(hour + dt * 24.0 / 720.0, 24.0)
+	var p := player
+	if mode == "play" and not hud.dialog_open and not paused:
+		if p.vehicle != null:
+			var v = p.vehicle
+			var mv := Input.get_vector("left", "right", "back", "fwd")
+			vehicles.drive(v, {"f": mv.y > 0.3, "b": mv.y < -0.3, "l": false, "r": false, "steer": -mv.x, "brake": Input.is_action_pressed("jump")}, dt)
+			p.x = v.x; p.z = v.z
+		else:
+			_update_foot(dt)
+	elif p.vehicle != null:
+		p.vehicle.speed = U.damp(p.vehicle.speed, 0.0, 3.0, dt)
+	elif mode != "cricket":
+		p.model.anim(dt, 0.0, "idle", time)
+		p.model.root.position = Vector3(p.x, 0.06, p.z)
+		p.model.root.rotation.y = p.heading
+	if not paused:
+		for v in vehicles.list:
+			if not v.traffic:
+				vehicles.sync(v, time)
+		vehicles.update_traffic(dt, time, p.x, p.z, p.vehicle, dn.night)
+		npcs.update_peds(dt, time)
+		npcs.update_statics(dt, time)
+		var running := p.vehicle != null or Vector2(p.vx, p.vz).length() > 5.0
+		npcs.update_pigeons(dt, time, p.x, p.z, running)
+		scen.update(time)
+		missions.update(dt, time)
+	if mode == "cricket":
+		p.model.root.position = Vector3(p.x, 0.06, p.z)
+		p.model.root.rotation.y = p.heading
+	if p.vehicle != null:
+		p.model.anim(0.0, 0.0, "drive", time)
+		for l in p.vehicle.lights:
+			(l as SpotLight3D).light_energy = dn.night * 5.0
+	chai_t = maxf(0.0, chai_t - dt)
+	_update_camera(dt)
+	var fx: float = p.vehicle.x if p.vehicle != null else p.x
+	var fz: float = p.vehicle.z if p.vehicle != null else p.z
+	var focus := Vector3(-50, 0, 10) if mode == "title" else Vector3(fx, 0, fz)
+	dn.update(hour, focus, cam.global_position, time, dt)
+	if mode in ["play", "cricket", "cine"]:
+		var c := mode == "play" and not hud.dialog_open
+		var pi = pick_interaction() if c else null
+		hud.prompt(pi["label"] if pi != null else "")
+		hud.update(dt)
+		var crowd := maxf(maxf(_near(105, 10, 90.0, fx, fz), _near(W.places["chowk"]["x"], W.places["chowk"]["z"], 80.0, fx, fz)), _near(W.places["dhaba"]["x"], W.places["dhaba"]["z"], 40.0, fx, fz) * 0.6)
+		var vk: String = p.vehicle.type if p.vehicle != null else ""
+		audio.update(dt, dn.night, crowd, fx > -260 and fx < 280 and fz > -220 and fz < 210, vk, p.vehicle.speed if p.vehicle != null else 0.0, p.vehicle != null)
+	save_t += dt
+	if save_t > 8.0 and mode == "play":
+		save_t = 0.0
+		save()
+	_test_hooks()
+
+func _near(x: float, z: float, r: float, fx: float, fz: float) -> float:
+	return clampf(1.0 - U.dist(fx, fz, x, z) / r, 0.0, 1.0)
+
+func _update_foot(dt: float) -> void:
+	var p := player
+	var mv := Input.get_vector("left", "right", "back", "fwd")
+	var fx := sin(cam_yaw)
+	var fz := cos(cam_yaw)
+	var rx := -cos(cam_yaw)
+	var rz := sin(cam_yaw)
+	var dx := fx * mv.y + rx * mv.x
+	var dz := fz * mv.y + rz * mv.x
+	var run := Input.is_action_pressed("run")
+	var spd := (7.6 if run else 3.9) * (1.4 if chai_t > 0.0 else 1.0)
+	p.vx = U.damp(p.vx, dx * spd, 11.0, dt)
+	p.vz = U.damp(p.vz, dz * spd, 11.0, dt)
+	var c := W.collide(p.x + p.vx * dt, p.z + p.vz * dt, 0.35)
+	p.x = c[0]; p.z = c[1]
+	for v in vehicles.list:
+		if not v.traffic and not v.occupied and absf(v.x - p.x) < 6.0 and absf(v.z - p.z) < 6.0:
+			for a in v.circ:
+				var ddx: float = p.x - a.x
+				var ddz: float = p.z - a.y
+				var d := sqrt(ddx * ddx + ddz * ddz)
+				var m: float = a.z + 0.35
+				if d < m and d > 0.0001:
+					p.x = a.x + ddx / d * m; p.z = a.y + ddz / d * m
+	var sp := Vector2(p.vx, p.vz).length()
+	if sp > 0.3:
+		p.heading = U.damp_angle(p.heading, atan2(p.vx, p.vz), 12.0, dt)
+	if jump_hit and p.y <= 0.001:
+		p.vy = 6.3
+	jump_hit = false
+	p.vy -= 20.0 * dt
+	p.y = maxf(0.0, p.y + p.vy * dt)
+	if p.y == 0.0 and p.vy < 0.0:
+		p.vy = 0.0
+	p.model.root.position = Vector3(p.x, 0.06 + p.y, p.z)
+	p.model.root.rotation.y = p.heading
+	p.model.anim(dt, sp, "jump" if p.y > 0.05 else "walk", time)
+
+func _update_camera(dt: float) -> void:
+	var p := player
+	var v = p.vehicle
+	if mode == "title":
+		var a := time * 0.05
+		cam.position = Vector3(-50 + sin(a) * 175, 75, 10 + cos(a) * 175)
+		cam.look_at(Vector3(-50, 5, 10), Vector3.UP)
+		return
+	if mode == "cricket":
+		missions.cricket.camera(cam, dt)
+		return
+	if mode == "cine":
+		cine_t += dt
+		var M: Dictionary = W.data["minarTop"]
+		var a2 := cine_t * 0.22 + cam_yaw
+		var r := 9.0 + cine_t * 2.5
+		var k := U.smooth(clampf(cine_t / 2.0, 0.0, 1.0))
+		cam.position = Vector3(M["x"] + sin(a2) * r, lerpf(4.0, M["y"] + 4.0, k), M["z"] + cos(a2) * r)
+		cam.look_at(Vector3(M["x"] - sin(a2) * 60.0, lerpf(30.0, 8.0, k), M["z"] - cos(a2) * 60.0), Vector3.UP)
+		if cine_t > 11.0:
+			mode = "play"
+		return
+	var tx: float = v.x if v != null else p.x
+	var tz: float = v.z if v != null else p.z
+	var ty: float = 1.7 if v != null else 1.45 + p.y * 0.4
+	var jx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+	var jy := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(jx) > 0.15 or absf(jy) > 0.15:
+		cam_yaw -= jx * 2.4 * dt
+		cam_pitch = clampf(cam_pitch + jy * 1.6 * dt, 0.05, 1.15)
+		cam_manual = 2.2
+	cam_manual -= dt
+	var moving: bool = absf(v.speed) > 1.5 if v != null else Vector2(p.vx, p.vz).length() > 0.6
+	if cam_manual <= 0.0 and moving:
+		cam_yaw = U.damp_angle(cam_yaw, v.heading if v != null else p.heading, 2.6 if v != null else 0.9, dt)
+	var dist: float = (v.def["cam"] + absf(v.speed) * 0.08) if v != null else cam_dist
+	var pitch: float = maxf(cam_pitch, 0.2) if v != null else cam_pitch
+	var ox := -sin(cam_yaw) * cos(pitch) * dist
+	var oz := -cos(cam_yaw) * cos(pitch) * dist
+	var oy := sin(pitch) * dist
+	var k2 := 1.0
+	for i in range(1, 11):
+		var f := i / 10.0
+		if W.cam_blocked(tx + ox * f, tz + oz * f, ty + oy * f):
+			k2 = maxf(0.12, (i - 1.5) / 10.0)
+			break
+	cam_k = k2 if k2 < cam_k else U.damp(cam_k, k2, 3.0, dt)
+	shake = maxf(0.0, shake - dt * 2.5)
+	var sh := shake * 0.35
+	cam.position = Vector3(tx + ox * cam_k + randf_range(-0.5, 0.5) * sh, ty + oy * cam_k + 0.2 + randf_range(-0.5, 0.5) * sh, tz + oz * cam_k + randf_range(-0.5, 0.5) * sh)
+	cam.look_at(Vector3(tx, ty, tz), Vector3.UP)
+	var fov_t := 62.0 + (minf(14.0, absf(v.speed) * 0.5) if v != null else 0.0)
+	cam.fov = U.damp(cam.fov, fov_t, 3.0, dt)
+
+# ---------- automated test hooks (only active with command-line args) ----------
+func _test_hooks() -> void:
+	if not args.has("test"):
+		return
+	test_frames += 1
+	if args["test"] == "smoke" and test_frames == 30:
+		print("TEST smoke ok: peds=%d traffic=%d vehicles=%d money=%d mode=%s" % [npcs.peds.size(), vehicles.traffic.size(), vehicles.list.size(), money, mode])
+		get_tree().quit()
+	if args["test"] == "missions" and test_frames == 5:
+		_run_mission_test()
+		get_tree().quit()
+
+func _sim(n: int) -> void:
+	for i in n:
+		_process(0.016)
+
+func _close_dialog() -> void:
+	var k := 0
+	while hud.dialog_open and k < 10:
+		hud.dialog_next(); k += 1
+	hud.dialog_closed_at = 0
+
+func _run_mission_test() -> void:
+	var out: Array = []
+	if mode == "title":
+		title_play(true)
+	var home := W.place("home")
+	player.x = home.x; player.z = home.y + 1.0
+	_sim(2)
+	var pi = pick_interaction()
+	out.append("prompt at home: %s" % (pi["label"] if pi != null else "none"))
+	action(); _close_dialog(); _sim(2)
+	out.append("naan stage: %s" % missions.active["stage"])
+	var bike = missions.nearest_free("bike")
+	player.x = bike.x + 1.2; player.z = bike.z
+	_sim(2)
+	action(); _sim(2)
+	out.append("in vehicle: %s" % (player.vehicle != null))
+	var t: Dictionary = W.places["tandoor"]
+	player.vehicle.x = t["x"]; player.vehicle.z = t["z"] + 3.0; player.vehicle.speed = 0.0
+	_sim(3)
+	action(); _close_dialog(); _sim(2)
+	out.append("after tandoor: stage=%s money=%d" % [missions.active["stage"], money])
+	player.vehicle.x = home.x + 2.0; player.vehicle.z = home.y + 1.5
+	_sim(3); _close_dialog(); _sim(2)
+	out.append("naan done: %s money=%d" % [missions.done.get("naan", false), money])
+	# rickshaw fares
+	missions.start("rickshaw"); _close_dialog(); _sim(2)
+	var rk = missions.nearest_free("rickshaw")
+	enter_vehicle(rk); _sim(3)
+	for f in 3:
+		var a: Dictionary = missions.active
+		rk.x = a["px"] + 2.0; rk.z = a["pz"]; rk.speed = 0.0; _sim(3)
+		var d: Array = a["dest"]
+		rk.x = d[1]; rk.z = d[2]; rk.speed = 0.0; _sim(3)
+		_sim(100)
+	out.append("rickshaw done: %s money=%d" % [missions.done.get("rickshaw", false), money])
+	exit_vehicle(true); _sim(2)
+	# cricket with perfect, good, ok and missed shots
+	var cr := W.place("cricket")
+	player.x = cr.x; player.z = cr.y + 0.5; _sim(2)
+	action(); _close_dialog(); _sim(2)
+	out.append("cricket mode: %s" % mode)
+	for err in [0.0, 0.07, 0.13, 0.4, 0.0, 0.0]:
+		var swung := false
+		for i in 900:
+			_process(0.01)
+			var C = missions.cricket
+			if C.state == "ball" and not swung and time >= C.rel_t + C.T - err:
+				C.swing(); swung = true
+			if swung and C.state == "result":
+				break
+		out.append("ball err=%.2f -> runs=%d wk=%d balls=%d msg=%s" % [err, missions.cricket.runs, missions.cricket.wk, missions.cricket.balls, hud.crmsg_big.text])
+		for i in 300:
+			if missions.cricket.state != "result":
+				break
+			_process(0.01)
+	# kites
+	var k0: Dictionary = missions.kite_pickups[0]
+	player.x = k0["x"]; player.z = k0["z"]
+	if mode == "cricket":
+		missions.cricket.end_game(false); _close_dialog()
+	_sim(2)
+	out.append("kites found: %d money=%d" % [missions.kites_found.size(), money])
+	for l in out:
+		print("TEST ", l)

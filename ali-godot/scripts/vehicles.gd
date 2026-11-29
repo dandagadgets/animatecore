@@ -1,0 +1,313 @@
+class_name Vehicles
+extends RefCounted
+## Vehicle models, arcade driving physics for the player, and left-hand traffic AI on the road graph.
+
+const DEF := {
+	"rickshaw": {"len": 2.7, "wid": 1.4, "max": 17.0, "accel": 7.5, "brake": 14.0, "turn": 2.1, "seat": Vector3(0, 0.16, 0.32), "pass": Vector3(0, 0.14, -0.75), "horn": "rickshaw", "cam": 6.5, "lean": 0.07},
+	"bike": {"len": 1.9, "wid": 0.7, "max": 25.0, "accel": 10.0, "brake": 16.0, "turn": 2.5, "seat": Vector3(0, 0.33, -0.18), "pass": Vector3(0, 0.36, -0.6), "horn": "bike", "cam": 5.5, "lean": 0.32},
+	"car": {"len": 3.6, "wid": 1.55, "max": 27.0, "accel": 8.5, "brake": 16.0, "turn": 1.8, "seat": Vector3(-0.35, -0.08, -0.1), "pass": Vector3(0.35, -0.08, -0.1), "horn": "rickshaw", "cam": 7.5, "lean": 0.03},
+	"truck": {"len": 8.0, "wid": 2.5, "max": 14.0, "accel": 4.0, "brake": 10.0, "turn": 1.2, "seat": Vector3(-0.6, 0.9, 2.9), "pass": Vector3(0.6, 0.9, 2.9), "horn": "truck", "cam": 12.0, "lean": 0.02},
+}
+
+class Vehicle:
+	var type := ""
+	var def: Dictionary
+	var node: Node3D
+	var x := 0.0
+	var z := 0.0
+	var heading := 0.0
+	var speed := 0.0
+	var steer := 0.0
+	var lean := 0.0
+	var traffic := false
+	var parked := true
+	var occupied := false
+	var circ: Array = []
+	var crash_t := 0.0
+	var bumped := 0.0
+	var lights: Array = []
+	var radius := 1.0
+
+var list: Array = []
+var root: Node3D
+var models: Dictionary = {}   # type -> [model names]
+var W: WorldData
+var game
+
+func setup(parent: Node3D, w: WorldData, g, models_json: Dictionary) -> void:
+	W = w
+	game = g
+	root = Node3D.new()
+	root.name = "Vehicles"
+	parent.add_child(root)
+	for v in models_json["vehicles"]:
+		var t: String = v["type"]
+		if not models.has(t):
+			models[t] = []
+		models[t].append(v["name"])
+
+func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic: bool = false) -> Vehicle:
+	var v := Vehicle.new()
+	v.type = type
+	v.def = DEF[type]
+	var names: Array = models[type]
+	var nm: String = names[variant % names.size()] if variant >= 0 else U.pick(names)
+	v.node = Node3D.new()
+	var inst: Node3D = load("res://assets/models/vehicles/%s.glb" % nm).instantiate()
+	v.node.add_child(inst)
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(v.node)
+	v.x = x; v.z = z; v.heading = h
+	v.traffic = traffic
+	v.parked = not traffic
+	v.radius = v.def["wid"] * 0.55
+	update_circles(v)
+	sync(v, 0.0)
+	list.append(v)
+	return v
+
+func add_headlights(v: Vehicle) -> void:
+	var front: float = v.def["len"] * 0.5
+	var spread: float = 0.0 if v.type == "bike" or v.type == "rickshaw" else v.def["wid"] * 0.35
+	for s in ([0.0] if spread == 0.0 else [-spread, spread]):
+		var l := SpotLight3D.new()
+		l.position = Vector3(s, 0.9, front)
+		l.rotation = Vector3(-0.12, PI, 0)
+		l.light_color = Color("fff1d0")
+		l.spot_range = 30.0
+		l.spot_angle = 32.0
+		l.light_energy = 0.0
+		l.shadow_enabled = false
+		v.node.add_child(l)
+		v.lights.append(l)
+
+func update_circles(v: Vehicle) -> void:
+	var L: float = v.def["len"]
+	var wd: float = v.def["wid"]
+	var n := maxi(1, roundi(L / wd))
+	var r := wd * 0.55
+	var fx := sin(v.heading)
+	var fz := cos(v.heading)
+	v.circ.clear()
+	for i in n:
+		var o := 0.0 if n == 1 else (float(i) / (n - 1) - 0.5) * (L - wd)
+		v.circ.append(Vector3(v.x + fx * o, v.z + fz * o, r))
+
+func sync(v: Vehicle, t: float) -> void:
+	var y := 0.0
+	if v.type == "rickshaw" and absf(v.speed) > 1.0:
+		y = absf(sin(t * 22.0 + v.x)) * 0.025
+	v.node.position = Vector3(v.x, y, v.z)
+	v.node.rotation = Vector3(0, v.heading, v.lean)
+
+## Player driving. inp: {f,b,l,r,steer,brake}
+func drive(v: Vehicle, inp: Dictionary, dt: float) -> void:
+	var D := v.def
+	var thr := (1.0 if inp["f"] else 0.0) - (1.0 if inp["b"] else 0.0)
+	if thr > 0.0:
+		v.speed += D["accel"] * dt * (2.5 if v.speed < -0.5 else 1.0) * (1.0 - maxf(0.0, v.speed) / (D["max"] * 1.05))
+	elif thr < 0.0:
+		v.speed -= (D["brake"] if v.speed > 0.5 else D["accel"] * 0.7) * dt
+	else:
+		v.speed = U.damp(v.speed, 0.0, 0.5, dt)
+	if inp["brake"]:
+		v.speed = U.damp(v.speed, 0.0, 2.5, dt)
+	v.speed = clampf(v.speed, -D["max"] * 0.35, D["max"] * (1.0 + game.boost_mult()))
+	var st := clampf((1.0 if inp["l"] else 0.0) - (1.0 if inp["r"] else 0.0) + inp["steer"], -1.0, 1.0)
+	v.steer = U.damp(v.steer, st, 7.0, dt)
+	var sf: float = clampf(absf(v.speed) / 4.0, 0.0, 1.0) * (1.0 - absf(v.speed) / (D["max"] * 2.4)) * (1.35 if inp["brake"] else 1.0)
+	v.heading += v.steer * D["turn"] * sf * signf(v.speed) * dt
+	var nx := v.x + sin(v.heading) * v.speed * dt
+	var nz := v.z + cos(v.heading) * v.speed * dt
+	var fx := sin(v.heading)
+	var fz := cos(v.heading)
+	var off := maxf(0.0, D["len"] / 2.0 - D["wid"] / 2.0)
+	var r: float = D["wid"] * 0.55
+	var hit := false
+	var hnx := 0.0
+	var hnz := 0.0
+	var offs := [off, -off] if off > 0.0 else [0.0]
+	for _it in 2:
+		for o in offs:
+			var cx: float = nx + fx * o
+			var cz: float = nz + fz * o
+			var c := W.collide(cx, cz, r)
+			if c[2]:
+				nx += c[0] - cx; nz += c[1] - cz
+				hit = true; hnx += c[3]; hnz += c[4]
+	for ov in list:
+		if ov == v or absf(ov.x - nx) > 12.0 or absf(ov.z - nz) > 12.0:
+			continue
+		for a in ov.circ:
+			for o in offs:
+				var cx2: float = nx + fx * o
+				var cz2: float = nz + fz * o
+				var dx: float = cx2 - a.x
+				var dz: float = cz2 - a.y
+				var d := sqrt(dx * dx + dz * dz)
+				var m: float = a.z + r
+				if d < m and d > 0.0001:
+					nx += dx / d * (m - d); nz += dz / d * (m - d)
+					hit = true; hnx += dx / d; hnz += dz / d
+					if ov.traffic:
+						ov.bumped = 1.5
+	if hit:
+		var l := maxf(0.0001, sqrt(hnx * hnx + hnz * hnz))
+		var impact := -(fx * hnx / l + fz * hnz / l) * v.speed
+		if impact > 0.5:
+			v.speed *= -0.25 if impact > 6.0 else 0.55
+		if impact > 7.0 and v.crash_t <= 0.0:
+			game.on_crash(impact)
+			v.crash_t = 0.6
+	v.crash_t -= dt
+	v.x = nx; v.z = nz
+	v.lean = U.damp(v.lean, -v.steer * D["lean"] * clampf(absf(v.speed) / 10.0, 0.0, 1.0) * signf(v.speed), 6.0, dt)
+	update_circles(v)
+
+# ---------------- traffic ----------------
+class TrafficCar:
+	var v: Vehicle
+	var from := 0
+	var to := 0
+	var s := 0.0
+	var L := 1.0
+	var dx := 0.0
+	var dz := 1.0
+	var cruise := 10.0
+	var blocked := 0.0
+	var ghost := 0.0
+	var honk := 3.0
+
+var traffic: Array = []
+var nodes: Array = []
+
+func spawn_traffic(n: int) -> void:
+	for nd in W.data["nodes"]:
+		var outs: Array = []
+		for o in nd["out"]:
+			outs.append(int(o))
+		nodes.append({"x": float(nd["x"]), "z": float(nd["z"]), "out": outs})
+	var kinds := ["rickshaw", "rickshaw", "rickshaw", "car", "car", "bike", "bike", "rickshaw", "car", "truck"]
+	for i in n:
+		var type: String = kinds[i % kinds.size()]
+		var a := (i * 7) % nodes.size()
+		var outs: Array = nodes[a]["out"]
+		var tc := TrafficCar.new()
+		tc.from = a
+		tc.to = outs[i % outs.size()]
+		tc.s = randf_range(0.0, 40.0)
+		tc.cruise = randf_range(7.0, 9.0) if type == "truck" else (randf_range(11.0, 14.0) if type == "bike" else randf_range(9.0, 12.5))
+		tc.honk = randf_range(2.0, 8.0)
+		var v := add(type, 0, 0, 0, i, true)
+		add_headlights(v)
+		var driver := Person.make("ped_%d" % (i % 36))
+		driver.anim(0.0, 0.0, "drive", 0.0)
+		driver.root.position = v.def["seat"]
+		v.node.add_child(driver.root)
+		tc.v = v
+		_set_edge(tc)
+		var tp := _target(tc)
+		v.x = tp.x; v.z = tp.y; v.heading = atan2(tc.dx, tc.dz)
+		update_circles(v)
+		traffic.append(tc)
+
+func _set_edge(t: TrafficCar) -> void:
+	var A: Dictionary = nodes[t.from]
+	var B: Dictionary = nodes[t.to]
+	t.L = U.dist(A["x"], A["z"], B["x"], B["z"])
+	t.dx = (B["x"] - A["x"]) / t.L
+	t.dz = (B["z"] - A["z"]) / t.L
+
+func _target(t: TrafficCar) -> Vector2:
+	var A: Dictionary = nodes[t.from]
+	var h := atan2(t.dx, t.dz)
+	var lane := 4.2 if t.v.type == "bike" else 3.0
+	return Vector2(A["x"] + t.dx * t.s + cos(h) * lane, A["z"] + t.dz * t.s - sin(h) * lane)
+
+func update_traffic(dt: float, time: float, px: float, pz: float, pv: Vehicle, night: float) -> void:
+	for t in traffic:
+		var v: Vehicle = t.v
+		var fx := sin(v.heading)
+		var fz := cos(v.heading)
+		var want: float = t.cruise
+		if t.L - t.s < 12.0:
+			want *= 0.6
+		var block_d := 99.0
+		var by_player := false
+		var look: float = 4.0 + v.def["len"] / 2.0 + v.speed * 0.9
+		var halfw: float = v.def["wid"] * 0.5
+		var cands: Array = []
+		if t.ghost <= 0.0:
+			for o in traffic:
+				if o != t and absf(o.v.x - v.x) < 30.0 and absf(o.v.z - v.z) < 30.0:
+					for c in o.v.circ:
+						cands.append([c, false])
+		if pv != null:
+			for c in pv.circ:
+				cands.append([c, true])
+		else:
+			cands.append([Vector3(px, pz, 0.5), true])
+		for ov in list:
+			if ov.parked and absf(ov.x - v.x) < 25.0 and absf(ov.z - v.z) < 25.0:
+				for c in ov.circ:
+					cands.append([c, false])
+		for cc in cands:
+			var c: Vector3 = cc[0]
+			var rx := c.x - v.x
+			var rz := c.y - v.z
+			var ah := rx * fx + rz * fz
+			var sd := absf(rx * fz - rz * fx)
+			if ah > 0.0 and ah < look + c.z and sd < halfw + c.z + 0.3 and ah < block_d:
+				block_d = ah; by_player = cc[1]
+		if block_d < 99.0:
+			want = 0.0 if block_d < v.def["len"] / 2.0 + 2.0 else want * clampf((block_d - v.def["len"] / 2.0 - 2.0) / look, 0.0, 1.0)
+			t.blocked += dt
+		else:
+			t.blocked = maxf(0.0, t.blocked - dt * 2.0)
+		if v.bumped > 0.0:
+			v.bumped -= dt; want = 0.0
+		t.ghost -= dt
+		if t.blocked > 6.0 and not by_player:
+			t.ghost = 3.0; t.blocked = 0.0
+		t.honk -= dt
+		if t.honk < 0.0 and (t.blocked > 1.2 or randf() < dt * 0.02):
+			var dd := U.dist(v.x, v.z, px, pz)
+			if dd < 70.0:
+				game.audio.horn(v.def["horn"], clampf(1.0 - dd / 70.0, 0.0, 1.0) * 0.8)
+			t.honk = randf_range(3.0, 9.0)
+		var acc := 3.5 if want > v.speed else 9.0
+		v.speed = clampf(v.speed + signf(want - v.speed) * minf(absf(want - v.speed), acc * dt), 0.0, 30.0)
+		t.s += v.speed * dt
+		if t.s >= t.L:
+			var outs: Array = []
+			for o in nodes[t.to]["out"]:
+				if o != t.from:
+					outs.append(o)
+			var nxt: int = U.pick(outs) if outs.size() > 0 else t.from
+			t.s -= t.L; t.from = t.to; t.to = nxt
+			_set_edge(t)
+		var tp := _target(t)
+		var ox := v.x
+		var oz := v.z
+		v.x = U.damp(v.x, tp.x, 4.0, dt); v.z = U.damp(v.z, tp.y, 4.0, dt)
+		var mx := v.x - ox
+		var mz := v.z - oz
+		if mx * mx + mz * mz > 0.000001:
+			v.heading = U.damp_angle(v.heading, atan2(mx, mz), 9.0, dt)
+		v.lean = U.damp(v.lean, -U.wrap_angle(atan2(t.dx, t.dz) - v.heading) * 0.6, 4.0, dt) if v.type == "bike" else 0.0
+		update_circles(v)
+		if pv == null:
+			for c in v.circ:
+				var dx: float = px - c.x
+				var dz: float = pz - c.y
+				var d := sqrt(dx * dx + dz * dz)
+				var m: float = c.z + 0.4
+				if d < m and d > 0.0001:
+					game.push_player(c.x + dx / d * m, c.y + dz / d * m)
+		var vis := absf(v.x - px) < 230.0 and absf(v.z - pz) < 230.0
+		v.node.visible = vis
+		if vis:
+			sync(v, time)
+			for l in v.lights:
+				(l as SpotLight3D).light_energy = night * 4.0
