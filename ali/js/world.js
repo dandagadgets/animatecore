@@ -727,7 +727,7 @@ World.buildTrees = function (scene) {
       this.addCircle(x, z, 0.4 * s, 'tree');
     });
     trunk.castShadow = crown.castShadow = this.quality.shadows; crown.receiveShadow = trunk.receiveShadow = this.quality.shadows;
-    scene.add(trunk, crown);
+    scene.add(trunk, crown); (this.treeMeshes = this.treeMeshes || []).push([trunk, crown, k]);
   }
   for (const [x, z] of this.trees) this.mapShapes.push({ t: 'tree', x, z });
 };
