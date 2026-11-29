@@ -223,7 +223,7 @@ const Cricket = {
     game.mode = 'cricket'; game.exitVehicle(true);
     const p = game.player; p.x = this.BX; p.z = this.Z; p.heading = -Math.PI / 2;
     this.batMesh = new THREE.Group(); this.batMesh.add(new THREE.Mesh(Chars.G.bat, Chars.mat('#d9b37a')), new THREE.Mesh(Chars.G.handle, Chars.mat('#333')));
-    this.batMesh.position.set(0, -0.56, 0.04); p.model.armR.add(this.batMesh);
+    this.batMesh.position.set(0, -0.03, 0.03); p.model.handR.add(this.batMesh);
     this.b = Missions.bilal; this.b.p.root.visible = true; this.b.busy = true;
     this.keeper = Missions.kidsF[0]; this.keeper.x = this.BX + 5.5; this.keeper.z = this.Z - 0.6; this.keeper.base = -Math.PI / 2; this.keeper.p.root.position.set(this.keeper.x, 0, this.keeper.z);
     game.hud.cricket(this); this.next(1.2);
@@ -236,7 +236,7 @@ const Cricket = {
   },
   end(win) {
     const g = this.game; this.on = false; g.mode = 'play'; this.ball.visible = false; g.hud.cricket(null);
-    g.player.model.armR.remove(this.batMesh); this.b.busy = false; this.b.p.root.position.set(this.b.x, 0, this.b.z);
+    g.player.model.handR.remove(this.batMesh); this.b.busy = false; this.b.p.root.position.set(this.b.x, 0, this.b.z);
     const k = this.keeper; k.x = World.places.cricket.x + 6; k.z = World.places.cricket.z - 2.4; k.p.root.position.set(k.x, 0, k.z); k.base = -1.4;
     Dialog.show(win ? [say('bilal', `Waah Ali bhai! ${this.runs} runs! Boom Boom Ali!`, `Wow Ali bhai! ${this.runs} runs! Boom Boom Ali!`), say('bilal', 'Yeh lo, team ki taraf se inaam!', "Here's a prize from the team!")]
       : [say('bilal', `Sirf ${this.runs} runs... koi baat nahi, kal phir khelenge!`, `Only ${this.runs} runs... never mind, we'll play again tomorrow!`)],
@@ -248,10 +248,11 @@ const Cricket = {
     this.t += dt; this.swingT = Math.max(0, (this.swingT || 0) - dt);
     const p = g.player.model;
     // batting pose
-    p.armL.rotation.set(0, 0, 0); p.armR.rotation.set(0, 0, 0); p.legL.rotation.set(0, 0, 0); p.legR.rotation.set(0, 0, 0); p.body.rotation.set(0, 0, 0); p.body.position.set(0, 0, 0);
+    p.armL.rotation.set(0, 0, 0); p.armR.rotation.set(0, 0, 0); p.legL.rotation.set(0, 0, 0); p.legR.rotation.set(0, 0, 0); p.body.rotation.set(0, 0, 0); p.body.position.set(0, -0.04, 0);
+    p.torso.rotation.set(0.12, 0, 0); p.foreL.rotation.set(-0.5, 0, 0); p.foreR.rotation.set(-0.5, 0, 0); p.shinL.rotation.set(0.25, 0, 0); p.shinR.rotation.set(0.3, 0, 0); p.head.rotation.set(0, 0.35, 0);
     const sw = this.swingT > 0 ? 1 - this.swingT / 0.28 : 0;
-    p.armR.rotation.x = -2.5 + sw * 3.4; p.armR.rotation.z = -0.3; p.armL.rotation.x = -2.2 + sw * 3.0; p.armL.rotation.z = 0.5;
-    p.body.rotation.y = -0.5 + sw * 1.1; p.legL.rotation.x = -0.15; p.legR.rotation.x = 0.2;
+    p.armR.rotation.x = -2.3 + sw * 3.2; p.armR.rotation.z = -0.3; p.armL.rotation.x = -2.0 + sw * 2.8; p.armL.rotation.z = 0.5;
+    p.torso.rotation.y = -0.5 + sw * 1.1; p.legL.rotation.x = -0.25; p.legR.rotation.x = 0.2;
     const RX0 = BX - 17, RX = BX - 12; // run-up start and release point
     if (this.state === 'runup') {
       const k = U.clamp(this.t / 1.3, 0, 1);

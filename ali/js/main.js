@@ -12,13 +12,15 @@ const Game = {
     const mobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     this.mobile = mobile; document.body.classList.toggle('touch', mobile);
     this.quality = { shadows: !mobile, peds: mobile ? 45 : 85, traffic: mobile ? 16 : 24 };
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+    Gfx.tier = mobile ? 'low' : 'high';
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: mobile, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75)); r.setSize(innerWidth, innerHeight);
     r.shadowMap.enabled = this.quality.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
     document.getElementById('view').appendChild(r.domElement);
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 1400);
     Sky.build(scene); Sky.setShadows(this.quality.shadows, 2048);
+    Gfx.initPost(r, scene, this.camera);
     World.build(scene, this.quality);
     Vehicles.scene = scene; Vehicles.initArt();
     Peds.spawn(scene, this.quality.peds);
@@ -34,11 +36,25 @@ const Game = {
     window.claude?.hot?.snapshot?.(() => this.saveState());
     this.mode = 'title'; Title.show(this);
     this.last = performance.now();
-    const loop = now => { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.frame(dt); };
+    const loop = now => { requestAnimationFrame(loop); if (window.__aliFreeze) { this.last = now; return; } const raw = (now - this.last) / 1000, dt = Math.min(0.05, raw); this.last = now; this.adapt(raw); this.frame(dt); };
     requestAnimationFrame(loop);
     document.getElementById('loading').hidden = true;
   },
-  resize() { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); },
+  // adaptive quality: if frames are slow, drop bloom/MSAA, then shadows, then resolution
+  adapt(raw) {
+    const P = this.perf || (this.perf = { warm: 0, acc: 0, n: 0, level: 0 });
+    if (this.mode !== 'play' || Pause.open) return;
+    P.warm += raw; if (P.warm < 4) return;
+    P.acc += raw; P.n++;
+    if (P.acc < 3) return;
+    const avg = P.acc / P.n; P.acc = 0; P.n = 0;
+    if (avg < 1 / 30 || P.level >= 3) return;
+    P.level++;
+    if (P.level === 1 && Gfx.composer) Gfx.composer = null;
+    else if (P.level <= 2 && Sky.sun.castShadow) { Sky.sun.castShadow = false; P.level = 2; }
+    else { this.renderer.setPixelRatio(Math.max(0.75, this.renderer.getPixelRatio() * 0.75)); this.resize(); }
+  },
+  resize() { this.renderer.setSize(innerWidth, innerHeight); Gfx.resize(innerWidth, innerHeight, this.renderer); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); },
   spawnParked() {
     const H = World.homeDoor, spots = [
       ['bike', H.x + 4, 132, Math.PI / 2, '#c62828', {}],
@@ -147,15 +163,17 @@ const Game = {
     Peds.update(dt, t, this);
     Statics.update(dt, t, this);
     Pigeons.update(dt, t, p.x, p.z, !!p.vehicle || Math.hypot(p.vx, p.vz) > 5);
-    World.updateKites(t);
+    World.updateKites(t); World.updateBirds(t);
     Steam.update(dt, t);
     Missions.update(dt, t);
     if (this.mode === 'cricket') { Cricket.update(dt); p.model.root.position.set(p.x, 0.06, p.z); p.model.root.rotation.y = p.heading; }
     this.chaiT = Math.max(0, this.chaiT - dt);
     this.updateCamera(dt);
     const focus = p.vehicle || p;
-    Sky.update(this.hour, this.mode === 'title' ? { x: -50, z: 10 } : { x: focus.x, z: focus.z });
-    for (const w of World.waters) w.material.color.set(Sky.night > 0.5 ? '#21465a' : PAL.water);
+    Sky.update(this.hour, this.mode === 'title' ? { x: -50, z: 10 } : { x: focus.x, z: focus.z }, t);
+    Gfx.updateEnv(this.renderer, this.scene, this.hour, Sky.night);
+    if (this.mode !== 'title') { const P = World.places, fx = focus.x, fz = focus.z, near = (q, r) => U.clamp(1 - U.dist2(fx, fz, q.x, q.z) / r, 0, 1);
+      Sfx.update(Sky.night, Math.max(near(P.anarkali.x === undefined ? P.tandoor : { x: 105, z: 10 }, 90), near(P.chowk, 80), near(P.dhaba, 40) * 0.6), fx > -260 && fx < 280 && fz > -220 && fz < 210); }
     // HUD
     if (this.mode === 'play' || this.mode === 'cricket') {
       const c = this.mode === 'play' && !Dialog.open ? this.pickInteraction() : null;
@@ -165,7 +183,7 @@ const Game = {
     }
     Bubbles.update(dt, this.camera, innerWidth, innerHeight);
     this.saveT += dt; if (this.saveT > 8 && this.mode === 'play') { this.saveT = 0; this.save(); }
-    this.renderer.render(this.scene, this.camera);
+    if (!this.noRender) Gfx.render(this.renderer, this.scene, this.camera);
   },
   updateFoot(dt) {
     const p = this.player, I = Input.s, yaw = this.cam.yaw;
@@ -441,6 +459,7 @@ const Pause = {
     this.open = !this.open; const el = document.getElementById('pause'); el.hidden = !this.open;
     if (this.open) {
       document.getElementById('pSound').textContent = Sfx.muted ? 'Awaaz: Band · Sound off' : 'Awaaz: On · Sound on';
+      const pm = document.getElementById('pMusic'); pm.textContent = Sfx.musicOn ? 'Music: On' : 'Music: Off'; pm.onclick = () => { Sfx.musicOn = !Sfx.musicOn; pm.textContent = Sfx.musicOn ? 'Music: On' : 'Music: Off'; };
       document.getElementById('pResume').onclick = () => this.toggle();
       document.getElementById('pSound').onclick = () => { Sfx.setMuted(!Sfx.muted); document.getElementById('pSound').textContent = Sfx.muted ? 'Awaaz: Band · Sound off' : 'Awaaz: On · Sound on'; };
       const ng = document.getElementById('pNew'); ng.textContent = 'Naya khel · New game'; ng.dataset.sure = '';

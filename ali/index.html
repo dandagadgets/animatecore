@@ -218,14 +218,20 @@ kbd{font:800 13px "Baloo 2",sans-serif;min-width:26px;padding:0 6px;border-radiu
 <div id="pause" class="ov" hidden>
   <div class="tcard"><div class="stripes"></div><div class="tin">
     <h2>Ruko zara</h2>
-    <div class="btns"><button class="btn" id="pResume">Wapas khelo · Resume</button><button class="btn alt" id="pSound">Awaaz: On</button><button class="btn alt" id="pNew">Naya khel · New game</button></div>
+    <div class="btns"><button class="btn" id="pResume">Wapas khelo · Resume</button><button class="btn alt" id="pSound">Awaaz: On</button><button class="btn alt" id="pMusic">Music: On</button><button class="btn alt" id="pNew">Naya khel · New game</button></div>
   </div><div class="stripes"></div></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
-<script src="js/util.js"></script>
-<script src="js/world.js"></script>
-<script src="js/characters.js"></script>
-<script src="js/vehicles.js"></script>
-<script src="js/missions.js"></script>
-<script src="js/main.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+window.THREE = Object.assign({}, T, { EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass });
+for (const f of ['util', 'gfx', 'world', 'characters', 'vehicles', 'missions', 'main']) {
+  await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = ok; s.onerror = fail; document.body.appendChild(s); });
+}
+</script>

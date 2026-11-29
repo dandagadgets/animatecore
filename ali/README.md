@@ -25,13 +25,21 @@ cd ali && python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-Three.js (0.158.0) and the fonts load from a CDN. Every model, texture and sound is generated in code, so there are no asset files.
+Three.js (0.158.0) and its post-processing add-ons, plus the fonts, load from a CDN. Every model and texture is generated in code. The music and sound effects in `audio/` were generated with Astrocade's AI. If they fail to load, the game falls back to sounds it synthesizes in code.
+
+## Graphics
+
+- **Desktop:** physically based materials with reflections from the sky, ACES tone mapping, bloom for lights at night, colour grading, MSAA and soft shadows. If the frame rate drops, the game turns off bloom, then shadows, then lowers resolution.
+- **Phones:** a lighter mode without post-processing or shadows.
+- **Textures:** all procedural, with matching normal maps (plaster facades with windows and balconies, brick, red sandstone, marble, asphalt, paving, grass, dirt).
+- **Characters:** skinned meshes on a small bone rig, so knees and elbows bend.
 
 ## Code layout
 
 | File | What it does |
 | --- | --- |
-| `js/util.js` | Math helpers, merged-geometry builder, canvas textures (facades, signs, truck art), synthesized sound |
+| `js/util.js` | Math helpers, merged-geometry builder, canvas textures (signs, truck art), sound (samples with synth fallback) |
+| `js/gfx.js` | Procedural PBR textures and materials, Mughal domes and arches, post-processing, environment lighting |
 | `js/world.js` | City layout, landmarks, roads, colliders, kites in the sky, sky and day/night |
 | `js/characters.js` | Ali and NPC models, animation, pedestrians, speech bubbles, pigeons |
 | `js/vehicles.js` | Vehicle models, driving physics, traffic |

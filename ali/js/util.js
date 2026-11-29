@@ -23,7 +23,7 @@ U.mat = (x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
 
 // Collects many small primitives into one vertex-coloured BufferGeometry (one draw call).
 class GeoBuilder {
-  constructor() { this.parts = []; }
+  constructor(tile = 0) { this.parts = []; this.tile = tile; }
   add(geo, color, matrix, uvFn) {
     let g = geo.index ? geo.toNonIndexed() : geo;
     if (g === geo) g = geo.clone();
@@ -40,7 +40,7 @@ class GeoBuilder {
   // Box sitting on y (bottom at y). Plain colour, no facade texture.
   box(x, y, z, w, h, d, color, ry = 0) {
     const g = new THREE.BoxGeometry(w, h, d);
-    plainUV(g);
+    if (this.tile) boxUV(g, w, h, d, this.tile); else plainUV(g);
     return this.add(g, color, U.mat(x, y + h / 2, z, ry));
   }
   // Box with repeating facade texture on the walls; roof stays plain.
@@ -55,18 +55,24 @@ class GeoBuilder {
     return this.add(g, color, U.mat(x, y + h / 2, z, ry));
   }
   cyl(x, y, z, rt, rb, h, color, seg = 10, ry = 0, open = false) {
-    const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open); plainUV(g);
+    const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open); this.tile ? scaleUV(g, Math.PI * (rt + rb) / this.tile, h / this.tile) : plainUV(g);
     return this.add(g, color, U.mat(x, y + h / 2, z, ry));
   }
   sphere(x, y, z, r, color, sy = 1, wseg = 12, hseg = 8, thetaLen = Math.PI) {
-    const g = new THREE.SphereGeometry(r, wseg, hseg, 0, Math.PI * 2, 0, thetaLen); plainUV(g);
+    const g = new THREE.SphereGeometry(r, wseg, hseg, 0, Math.PI * 2, 0, thetaLen); this.tile ? scaleUV(g, Math.PI * 2 * r / this.tile, Math.PI * r / this.tile) : plainUV(g);
     return this.add(g, color, U.mat(x, y, z, 0, 0, 0, 1, sy, 1));
   }
   cone(x, y, z, r, h, color, seg = 10) {
-    const g = new THREE.ConeGeometry(r, h, seg); plainUV(g);
+    const g = new THREE.ConeGeometry(r, h, seg); this.tile ? scaleUV(g, Math.PI * r / this.tile, h / this.tile) : plainUV(g);
     return this.add(g, color, U.mat(x, y + h / 2, z));
   }
-  geo(g, color, matrix) { plainUV(g); return this.add(g, color, matrix); }
+  // uvs: undefined = geometry UVs are in metres; number or [u,v] = metres spanned by the 0..1 UV range
+  geo(g, color, matrix, uvs) {
+    if (!this.tile || !g.attributes.uv) plainUV(g);
+    else if (Array.isArray(uvs)) scaleUV(g, uvs[0] / this.tile, uvs[1] / this.tile);
+    else scaleUV(g, (uvs || 1) / this.tile, (uvs || 1) / this.tile);
+    return this.add(g, color, matrix);
+  }
   // Flat quad with an atlas region: rect = [u0,v0,u1,v1]
   quad(matrix, w, h, rect, color = 0xffffff) {
     const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
@@ -99,6 +105,12 @@ class GeoBuilder {
   }
 }
 function plainUV(g) { const uv = g.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.01, 0.01); }
+function scaleUV(g, su, sv) { const uv = g.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); }
+// world-scale UVs on each box face so detail textures keep a real size
+function boxUV(g, w, h, d, tile) {
+  const uv = g.attributes.uv, sizes = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * sizes[f][0] / tile, uv.getY(i) * sizes[f][1] / tile); }
+}
 
 // ---------- Canvas textures ----------
 const Tex = {};
@@ -205,7 +217,30 @@ Tex.signRect = i => { const col = i % 4, row = Math.floor(i / 4); return [col / 
 
 // ---------- Synth audio (no files) ----------
 const Sfx = {
-  ctx: null, master: null, muted: false, engine: null, noiseBuf: null,
+  ctx: null, master: null, muted: false, engine: null, noiseBuf: null, samples: {}, loops: {}, musicOn: true,
+  SAMPLE_NAMES: ['ali_theme', 'ali_evening', 'rickshaw_engine', 'bike_engine', 'bazaar_ambience', 'horn_rickshaw', 'horn_truck', 'bat_hit', 'kids_cheer', 'glass_break', 'coins', 'kite_pickup', 'crash', 'pigeons', 'mission_win'],
+  loadSamples() {
+    for (const n of this.SAMPLE_NAMES) fetch('audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => this.ctx.decodeAudioData(b)).then(buf => { this.samples[n] = buf; if (n === 'bazaar_ambience' && this.hum) this.hum.gain.value = 0; }).catch(() => { });
+  },
+  play(name, vol = 1, rate = 1) {
+    const b = this.samples[name]; if (!b || !this.ctx) return false;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(this.master); s.start(); return true;
+  },
+  // looping sample with a controllable gain and rate
+  loop(name, bus) {
+    if (this.loops[name]) return this.loops[name]; const b = this.samples[name]; if (!b) return null;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(bus || this.master); s.start();
+    return (this.loops[name] = { s, g });
+  },
+  fade(name, vol, rate, bus) { const l = this.loop(name, bus); if (!l) return false; const t = this.ctx.currentTime; l.g.gain.setTargetAtTime(vol, t, 0.25); if (rate) l.s.playbackRate.setTargetAtTime(rate, t, 0.1); return true; },
+  // per-frame: music by time of day, ambience by place
+  update(night, crowd, inCity) {
+    if (!this.ctx) return;
+    if (!this.musicBus) { this.musicBus = this.ctx.createGain(); this.musicBus.gain.value = 0.32; this.musicBus.connect(this.master); }
+    this.musicBus.gain.setTargetAtTime(this.musicOn ? 0.32 : 0, this.ctx.currentTime, 0.4);
+    this.fade('ali_theme', 1 - night, 0, this.musicBus); this.fade('ali_evening', night, 0, this.musicBus);
+    this.fade('bazaar_ambience', (0.12 + crowd * 0.55) * (1 - night * 0.6) * (inCity ? 1 : 0.5));
+  },
   init() {
     if (this.ctx) return;
     try {
@@ -217,7 +252,7 @@ const Sfx = {
       // city hum
       const n = this.ctx.createBufferSource(); n.buffer = b; n.loop = true;
       const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
-      const g = this.ctx.createGain(); g.gain.value = 0.05; n.connect(f); f.connect(g); g.connect(this.master); n.start();
+      const g = this.ctx.createGain(); g.gain.value = 0.05; n.connect(f); f.connect(g); g.connect(this.master); n.start(); this.hum = g;
       // engine: sawtooth + putter LFO
       const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40;
       const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
@@ -227,6 +262,7 @@ const Sfx = {
       const eg = this.ctx.createGain(); eg.gain.value = 0;
       o.connect(lp); lp.connect(am); am.connect(eg); eg.connect(this.master); o.start(); lfo.start();
       this.engine = { o, lfo, eg, lp };
+      this.loadSamples();
     } catch (e) { this.ctx = null; }
   },
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.6; },
@@ -246,22 +282,30 @@ const Sfx = {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   },
   horn(kind = 'rickshaw', vol = 1) {
+    if (this.play(kind === 'truck' ? 'horn_truck' : 'horn_rickshaw', vol * (kind === 'truck' ? 0.7 : 0.6), kind === 'bike' ? 1.25 : 1)) return;
     if (kind === 'truck') { this.tone(196, 0.5, 'sawtooth', 0.12 * vol); this.tone(247, 0.5, 'sawtooth', 0.1 * vol); return; }
     if (kind === 'bike') { this.tone(520, 0.18, 'square', 0.08 * vol); return; }
     this.tone(430, 0.13, 'square', 0.09 * vol); this.tone(540, 0.13, 'square', 0.07 * vol);
     this.tone(430, 0.16, 'square', 0.09 * vol, 0.18); this.tone(540, 0.16, 'square', 0.07 * vol, 0.18);
   },
-  coin() { this.tone(988, 0.09, 'square', 0.08); this.tone(1319, 0.25, 'square', 0.08, 0.08); },
-  pickup() { [660, 880, 1100, 1320].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.15, i * 0.06)); },
-  bat() { this.noise(0.08, 1800, 2, 0.6); this.tone(320, 0.12, 'triangle', 0.3, 0, -150); },
-  cheer() { this.noise(1.4, 1400, 0.6, 0.25); this.noise(1.2, 900, 0.5, 0.2, 'bandpass', 0.1); },
-  crash() { this.noise(0.35, 300, 0.7, 0.6, 'lowpass'); this.tone(90, 0.25, 'square', 0.15, 0, -40); },
-  glass() { this.noise(0.4, 5000, 2, 0.4, 'highpass'); [2600, 3300, 4100].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.1, i * 0.05)); },
+  coin() { if (this.play('coins', 0.6)) return; this.tone(988, 0.09, 'square', 0.08); this.tone(1319, 0.25, 'square', 0.08, 0.08); },
+  pickup() { if (this.play('kite_pickup', 0.8)) return; [660, 880, 1100, 1320].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.15, i * 0.06)); },
+  bat() { if (this.play('bat_hit', 1)) return; this.noise(0.08, 1800, 2, 0.6); this.tone(320, 0.12, 'triangle', 0.3, 0, -150); },
+  cheer() { if (this.play('kids_cheer', 0.8)) return; this.noise(1.4, 1400, 0.6, 0.25); this.noise(1.2, 900, 0.5, 0.2, 'bandpass', 0.1); },
+  crash() { if (this.play('crash', 0.8)) return; this.noise(0.35, 300, 0.7, 0.6, 'lowpass'); this.tone(90, 0.25, 'square', 0.15, 0, -40); },
+  glass() { if (this.play('glass_break', 0.8)) return; this.noise(0.4, 5000, 2, 0.4, 'highpass'); [2600, 3300, 4100].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.1, i * 0.05)); },
   blip() { this.tone(740, 0.06, 'square', 0.05); },
-  win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.18, i * 0.12)); },
+  win() { if (this.play('mission_win', 0.8)) return; [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.18, i * 0.12)); },
   fail() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.15, i * 0.16)); },
+  flap() { if (!this.play('pigeons', 0.5)) this.noise(0.6, 2400, 0.8, 0.12); },
   engineSet(on, speed, kind) {
     if (!this.engine) return; const t = this.ctx.currentTime, e = this.engine;
+    const sp = Math.abs(speed), smp = kind === 'rickshaw' || kind === 'truck' ? 'rickshaw_engine' : 'bike_engine', other = smp === 'rickshaw_engine' ? 'bike_engine' : 'rickshaw_engine';
+    if (this.samples[smp]) {
+      const rate = kind === 'truck' ? 0.6 + sp * 0.03 : kind === 'car' ? 0.55 + sp * 0.03 : kind === 'bike' ? 0.8 + sp * 0.035 : 0.85 + sp * 0.04;
+      this.fade(smp, on ? (kind === 'car' ? 0.35 : 0.55) : 0, rate); if (this.loops[other]) this.fade(other, 0, 0);
+      e.eg.gain.setTargetAtTime(0, t, 0.1); return;
+    }
     const base = kind === 'bike' ? 55 : kind === 'car' ? 38 : 45;
     e.eg.gain.setTargetAtTime(on ? (kind === 'car' ? 0.05 : 0.08) : 0, t, 0.1);
     e.o.frequency.setTargetAtTime(base + Math.abs(speed) * 4.2, t, 0.1);
