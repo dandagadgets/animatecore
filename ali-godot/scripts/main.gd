@@ -463,7 +463,10 @@ func _update_foot(dt: float) -> void:
 	var dx := fx * mv.y + rx * mv.x
 	var dz := fz * mv.y + rz * mv.x
 	var run := Input.is_action_pressed("run")
-	var spd := (7.6 if run else 3.9) * (1.4 if chai_t > 0.0 else 1.0)
+	if args.has("autowalk"):  # test hook: walk (or run) straight ahead
+		dx = sin(p.heading); dz = cos(p.heading)
+		run = args["autowalk"] == "run"
+	var spd := (5.2 if run else 2.0) * (1.4 if chai_t > 0.0 else 1.0)
 	p.vx = U.damp(p.vx, dx * spd, 11.0, dt)
 	p.vz = U.damp(p.vz, dz * spd, 11.0, dt)
 	var c := W.collide(p.x + p.vx * dt, p.z + p.vz * dt, 0.35)

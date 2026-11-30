@@ -76,6 +76,34 @@ for m in list(body.modifiers):
         continue
     bpy.ops.object.modifier_apply(modifier=m.name)
 
+# Lower the arms (A-pose -> relaxed) and make that the rest pose, so clothes are built the way they're worn.
+from mathutils import Matrix
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="POSE")
+pb = rig.pose.bones
+for sd, sg in (("l", 1), ("r", -1)):
+    bn = pb["upperarm_" + sd]
+    d = (bn.tail - bn.head).normalized()
+    ang = math.atan2(d.x, -d.z) - sg * math.radians(9)
+    bn.matrix = Matrix.Translation(bn.head) @ Matrix.Rotation(ang, 4, "Y") @ Matrix.Translation(-bn.head) @ bn.matrix
+    bpy.context.view_layer.update()
+    fa = pb["lowerarm_" + sd]
+    fa.matrix = Matrix.Translation(fa.head) @ Matrix.Rotation(math.radians(-10), 4, "X") @ Matrix.Translation(-fa.head) @ fa.matrix
+    bpy.context.view_layer.update()
+bpy.ops.object.mode_set(mode="OBJECT")
+for o in [c for c in rig.children if c.type == "MESH"]:
+    for m in list(o.modifiers):
+        if m.type == "ARMATURE":
+            with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+                bpy.ops.object.modifier_apply(modifier=m.name)
+            o.modifiers.new("Armature", "ARMATURE").object = rig
+            break
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="POSE")
+bpy.ops.pose.select_all(action="SELECT")
+bpy.ops.pose.armature_apply(selected=False)
+bpy.ops.object.mode_set(mode="OBJECT")
+
 def bone_head(name):
     return rig.matrix_world @ rig.data.bones[name].head_local
 
@@ -502,12 +530,13 @@ for r in range(ROWS + 1):
     for k in range(SECT):
         if cur[k] == 0.0:
             cur[k] = max(cur[(k - 1) % SECT], cur[(k + 1) % SECT])
-    sm = [max(cur[(k - 1) % SECT], cur[k], cur[(k + 1) % SECT]) for k in range(SECT)]
-    running = [max(running[k], sm[k] + 0.022) for k in range(SECT)]
+    sm = [(cur[(k - 1) % SECT] + 2 * cur[k] + cur[(k + 1) % SECT]) / 4 for k in range(SECT)]
+    # cloth hangs: it may narrow slowly below the hips, but never cuts into the body
+    running = [max(running[k] - 0.0035, sm[k] + 0.014) for k in range(SECT)]
     t = r / ROWS
     if r == 0:
         running = [ring[k] + 0.004 for k in range(SECT)]
-    env.append([running[k] + 0.035 * t * t * loose for k in range(SECT)])
+    env.append([running[k] + 0.012 * t * loose for k in range(SECT)])
 
 bm = bmesh.new()
 grid = []
@@ -677,6 +706,7 @@ if CFG.get("pagri"):
         f.use_smooth = True
     extras.append((pg, CFG["pagri"], "pagri"))
 
+body_full = dup(body, NAME + "_bodyfull")  # untrimmed copy for garments made later
 # ---- hide body under the clothes (keeps a couple of rings so there are no gaps)
 cover = [False] * nv
 for i in range(nv):
@@ -691,32 +721,47 @@ keep_only(body, [not c for c in cover])
 
 # ---- optional waistcoat
 if CFG.get("vest"):
-    vest = dup(kam, NAME + "_vest")
-    vest.data.update()
-    inflate(vest, lambda c: 0.009)
-    KAM_BVH = BVHTree.FromPolygons([v.co.copy() for v in kam.data.vertices], [tuple(p.vertices) for p in kam.data.polygons])
-    SKIRT_BVH = BVHTree.FromPolygons([v.co.copy() for v in skirt.data.vertices], [tuple(p.vertices) for p in skirt.data.polygons])
-    for _ in range(3):
-        smooth(vest, 5, 0.7)
-        pushout(vest, [KAM_BVH, SKIRT_BVH], 0.006)
     ua = bone_head("upperarm_l")
+    # a thin layer straight over the kameez (which already fits the body), then cut to shape
+    vest = dup(kam, NAME + "_vest")
+    vdom = dominant(vest)
+    keep_only(vest, [v.co.z > Z_WAIST - 0.06 and not (vdom[j] in ARMS and v.co.z < ua.z - 0.03) and vdom[j] not in ("hand_l", "hand_r")
+                     for j, v in enumerate(vest.data.vertices)])
+    smooth_groups(vest, ["nipple", "nippleTip"], iters=20, grow=9)
+    vest.data.update()
+    inflate(vest, lambda c: 0.007)
     zv = Z_NECK - 0.27
     bm = bmesh.new(); bm.from_mesh(vest.data)
     def cut(p0, n, clear):
         g = list(bm.verts) + list(bm.edges) + list(bm.faces)
         bmesh.ops.bisect_plane(bm, geom=g, plane_co=p0, plane_no=n, clear_outer=clear)
-    cut(Vector((0, 0, Z_NECK - 0.015)), Vector((0, 0, 1)), True)          # shoulders / collar off
-    cut(Vector((ua.x - 0.03, 0, ua.z)), Vector((1, 0, 0.3)), True)         # armholes
-    cut(Vector((-ua.x + 0.03, 0, ua.z)), Vector((-1, 0, 0.3)), True)
+    cut(Vector((ua.x - 0.025, 0, ua.z)), Vector((1, 0, 0)), True)           # armholes
+    cut(Vector((-ua.x + 0.025, 0, ua.z)), Vector((-1, 0, 0)), True)
     cut(Vector((0, 0, Z_WAIST - 0.03)), Vector((0, 0, -1)), True)          # hem
     k = 0.42
     cut(Vector((0, 0, zv)), Vector((1, 0, -k)), False)                     # V neck edges
     cut(Vector((0, 0, zv)), Vector((-1, 0, -k)), False)
     bm.faces.ensure_lookup_table()
-    dead = [f for f in bm.faces if (lambda c: c.y < cy_chest and abs(c.x) < (c.z - zv) * k)(f.calc_center_median())]
+    # round opening for the neck (collar off), so the straps stay on the shoulders
+    npts = [co[i] for i in range(nv) if dom[i] == "neck_01"]
+    ncx = sum(p.x for p in npts) / len(npts); ncy = sum(p.y for p in npts) / len(npts)
+    nr = sorted(math.hypot(p.x - ncx, p.y - ncy) for p in npts)[int(len(npts) * 0.9)]
+    def neck_hole(c):
+        return c.z > Z_NECK - 0.08 and math.hypot(c.x - ncx, c.y - ncy) < nr + 0.03
+    dead = [f for f in bm.faces if (lambda c: (c.y < cy_chest - 0.04 and abs(c.x) < min((c.z - zv) * k, 0.075)) or neck_hole(c))(f.calc_center_median())]
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.to_mesh(vest.data); bm.free()
+    # a waistcoat moves with the chest and shoulders, not the arms
+    for sd in "lr":
+        ga = vest.vertex_groups.get("upperarm_" + sd)
+        gc = vest.vertex_groups.get("clavicle_" + sd) or vest.vertex_groups.new(name="clavicle_" + sd)
+        if ga:
+            for v in vest.data.vertices:
+                for g in v.groups:
+                    if g.group == ga.index and g.weight > 0:
+                        gc.add([v.index], g.weight, "ADD")
+            vest.vertex_groups.remove(ga)
     extras.append((vest, CFG["vest"], "vest"))
 
 # ---- optional topi (prayer cap)
@@ -832,6 +877,7 @@ for o, _, kind in extras:
     if kind in ("vest", "dupatta"):
         add_solidify(o, 0.004)
 
+bpy.data.objects.remove(body_full, do_unlink=True)
 bpy.context.view_layer.objects.active = body
 for mn in LATE_MASKS:
     if mn in body.modifiers:
@@ -868,19 +914,6 @@ if PREVIEW:
     sc.render.resolution_y = 1200
     sc.view_settings.view_transform = "AgX"
     # relaxed arms for the picture
-    from mathutils import Matrix
-    pb = rig.pose.bones
-    for sd, sg in (("l", 1), ("r", -1)):
-        bn = pb["upperarm_" + sd]
-        d = (bn.tail - bn.head).normalized()
-        ang = math.atan2(d.x, -d.z) - sg * math.radians(7)
-        R = Matrix.Translation(bn.head) @ Matrix.Rotation(ang, 4, "Y") @ Matrix.Translation(-bn.head)
-        bn.matrix = R @ bn.matrix
-        bpy.context.view_layer.update()
-        fa = pb["lowerarm_" + sd]
-        R = Matrix.Translation(fa.head) @ Matrix.Rotation(math.radians(-12), 4, "X") @ Matrix.Translation(-fa.head)
-        fa.matrix = R @ fa.matrix
-        bpy.context.view_layer.update()
     world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.5, 0.45, 1)
     world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
@@ -905,6 +938,11 @@ if PREVIEW:
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc.camera = cam
     sc.render.filepath = PREVIEW
+    bpy.ops.render.render(write_still=True)
+    # side view
+    cam.location = Vector((4.6, -0.6, HEIGHT * 0.62))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sc.render.filepath = PREVIEW.replace(".png", "_side.png")
     bpy.ops.render.render(write_still=True)
     # face close-up
     cam.data.lens = 85

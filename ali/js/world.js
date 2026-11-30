@@ -154,15 +154,16 @@ World.buildRoads = function () {
   const zMin = ZR[0], zMax = ZR[ZR.length - 1], xMin = XR[0], xMax = XR[XR.length - 1];
   for (const x of XR) {
     f.box(x, 0, (zMin + zMax) / 2, W, 0.04, zMax - zMin + W, PAL.road);
-    f.box(x - W / 2 - 1.5, 0, (zMin + zMax) / 2, 3, 0.12, zMax - zMin + W + 6, PAL.walk);
-    f.box(x + W / 2 + 1.5, 0, (zMin + zMax) / 2, 3, 0.12, zMax - zMin + W + 6, PAL.walk);
+    // sidewalks stop at every junction so they never cross the road (corners are filled by the cross street's)
+    const zs = [zMin - W / 2 - 3, ...ZR.flatMap(z => [z - W / 2, z + W / 2]), zMax + W / 2 + 3];
+    for (let k = 0; k < zs.length; k += 2) for (const sd of [-1, 1]) f.box(x + sd * (W / 2 + 1.5), 0, (zs[k] + zs[k + 1]) / 2, 3, 0.12, zs[k + 1] - zs[k], PAL.walk);
     for (let z = zMin; z < zMax; z += 8) f.box(x, 0.04, z + 4, 0.25, 0.01, 3.5, '#e8e4d8');
     this.mapShapes.push({ t: 'road', x0: x - W / 2, x1: x + W / 2, z0: zMin - W / 2, z1: zMax + W / 2 });
   }
   for (const z of ZR) {
     f.box((xMin + xMax) / 2, 0.005, z, xMax - xMin + W, 0.04, W, PAL.road);
-    f.box((xMin + xMax) / 2, 0.003, z - W / 2 - 1.5, xMax - xMin + W + 6, 0.12, 3, PAL.walk);
-    f.box((xMin + xMax) / 2, 0.003, z + W / 2 + 1.5, xMax - xMin + W + 6, 0.12, 3, PAL.walk);
+    const xs = [xMin - W / 2 - 3, ...XR.flatMap(x => [x - W / 2, x + W / 2]), xMax + W / 2 + 3];
+    for (let k = 0; k < xs.length; k += 2) for (const sd of [-1, 1]) f.box((xs[k] + xs[k + 1]) / 2, 0.003, z + sd * (W / 2 + 1.5), xs[k + 1] - xs[k], 0.12, 3, PAL.walk);
     for (let x = xMin; x < xMax; x += 8) f.box(x + 4, 0.045, z, 3.5, 0.01, 0.25, '#e8e4d8');
     this.mapShapes.push({ t: 'road', x0: xMin - W / 2, x1: xMax + W / 2, z0: z - W / 2, z1: z + W / 2 });
   }

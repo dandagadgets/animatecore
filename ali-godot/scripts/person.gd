@@ -26,6 +26,21 @@ var vpar_inv: Array = []   # per bone: inverse of the parent's virtual rest
 var hd_idx := {}           # old bone name -> bone index
 var root_rest := Vector3.ZERO
 
+## Motion capture (CMU) for idle / walk / run on realistic people.
+static var MOCAP: Dictionary = {}
+const MC_CHILD := {"clavicle_l": "upperarm_l", "upperarm_l": "lowerarm_l", "lowerarm_l": "hand_l", "hand_l": "middle_01_l",
+	"clavicle_r": "upperarm_r", "upperarm_r": "lowerarm_r", "lowerarm_r": "hand_r", "hand_r": "middle_01_r",
+	"thigh_l": "calf_l", "calf_l": "foot_l", "foot_l": "ball_l", "thigh_r": "calf_r", "calf_r": "foot_r", "foot_r": "ball_r"}
+var mc_bones: Array = []   # [name, bone index, index into mc_bones of nearest mapped ancestor or -1, alignment quat]
+var mc_on := false
+var mc_phase := 0.0
+var mc_idle_phase := 0.0
+var mc_w := Vector2.ZERO   # smoothed (walk/run amount, run amount)
+var hip_h := 0.9
+var foot_rest := {}        # bone index -> rest height above the ground
+var ground_fix := 0.0
+var mesh_lift := 0.0
+
 static func make(model_id: String, sc: float = 1.0) -> Person:
 	var p := Person.new()
 	p.id = model_id
@@ -54,6 +69,8 @@ static func make(model_id: String, sc: float = 1.0) -> Person:
 			mi.visibility_range_end_margin = 10.0
 			if mi.mesh != null and not tuned.has(model_id + "hd"):
 				_tune_hd(mi.mesh)
+			if mi.mesh != null:
+				p.mesh_lift = maxf(p.mesh_lift, -mi.mesh.get_aabb().position.y)
 			continue
 		if mi.mesh != null and not tuned.has(model_id):
 			for s in mi.mesh.get_surface_count():
@@ -68,8 +85,137 @@ static func make(model_id: String, sc: float = 1.0) -> Person:
 	tuned[model_id + ("hd" if p.hd else "")] = true
 	p.phase = randf() * 6.0
 	if p.hd:
+		inst.position.y = p.mesh_lift  # shoe soles sit on the ground, not in it
 		p._setup_hd()
+		p._setup_mocap()
 	return p
+
+static func _load_mocap() -> void:
+	var d = U.load_json("res://assets/data/mocap.json")
+	if d == null:
+		return
+	var clips := {}
+	for cn in d["clips"]:
+		var c: Dictionary = d["clips"][cn]
+		var rot := {}
+		for bn in c["rot"]:
+			var arr: Array = []
+			for q in c["rot"][bn]:
+				arr.append(Quaternion(q[0], q[1], q[2], q[3]))
+			rot[bn] = arr
+		clips[cn] = {"duration": float(c["duration"]), "stride": float(c["stride"]), "rot": rot, "y": c["y"]}
+	var dirs := {}
+	for bn in d["dirs"]:
+		var v: Array = d["dirs"][bn]
+		dirs[bn] = Vector3(v[0], v[1], v[2]).normalized()
+	MOCAP = {"clips": clips, "dirs": dirs, "n": int(d["samples"])}
+
+func _setup_mocap() -> void:
+	if MOCAP.is_empty():
+		_load_mocap()
+	if MOCAP.is_empty():
+		return
+	var names: Array = MOCAP["clips"]["walk"]["rot"].keys()
+	var dirs: Dictionary = MOCAP["dirs"]
+	var where := {}
+	# parents before children
+	for i in skel.get_bone_count():
+		var nm := skel.get_bone_name(i)
+		if not nm in names:
+			continue
+		var a := Quaternion.IDENTITY
+		if dirs.has(nm) and MC_CHILD.has(nm):
+			var c := skel.find_bone(MC_CHILD[nm])
+			if c >= 0:
+				var dir: Vector3 = (vrest[i] as Quaternion) * skel.get_bone_rest(c).origin
+				if dir.length() > 0.0001:
+					a = Quaternion(dir.normalized(), dirs[nm])
+		var par := skel.get_bone_parent(i)
+		var anc := -1
+		while par >= 0:
+			if where.has(par):
+				anc = where[par]
+				break
+			par = skel.get_bone_parent(par)
+		where[i] = mc_bones.size()
+		mc_bones.append([nm, i, anc, a])
+	var th := skel.find_bone("thigh_l")
+	if th >= 0:
+		hip_h = skel.get_bone_global_rest(th).origin.y + mesh_lift
+	for nm in ["foot_l", "foot_r", "ball_l", "ball_r"]:
+		var b := skel.find_bone(nm)
+		if b >= 0:
+			foot_rest[b] = skel.get_bone_global_rest(b).origin.y
+
+static func _sample(clip: Dictionary, ph: float, bn: String) -> Quaternion:
+	var arr: Array = clip["rot"][bn]
+	var n := arr.size()
+	var x := fposmod(ph, 1.0) * n
+	var i0 := int(x) % n
+	return (arr[i0] as Quaternion).slerp(arr[(i0 + 1) % n], x - floorf(x))
+
+static func _sample_y(clip: Dictionary, ph: float) -> float:
+	var arr: Array = clip["y"]
+	var n := arr.size()
+	var x := fposmod(ph, 1.0) * n
+	var i0 := int(x) % n
+	return lerpf(arr[i0], arr[(i0 + 1) % n], x - floorf(x))
+
+## Idle / walk / run from motion capture, blended by speed, with the feet kept on the ground.
+func _anim_mocap(dt: float, speed: float) -> void:
+	var clips: Dictionary = MOCAP["clips"]
+	var walk: Dictionary = clips["walk"]
+	var runc: Dictionary = clips["run"]
+	var idle: Dictionary = clips["idle"]
+	var leg := hip_h * scl  # hip height in metres
+	var v_walk: float = walk["stride"] * leg / walk["duration"]
+	var v_run: float = runc["stride"] * leg / runc["duration"]
+	var move := clampf(speed / maxf(0.6, v_walk * 0.6), 0.0, 1.0)
+	var runw := clampf((speed - v_walk) / (v_run - v_walk), 0.0, 1.0)
+	var k := 1.0 - exp(-8.0 * dt) if dt > 0.0 else 1.0
+	mc_w = mc_w.lerp(Vector2(move, runw), k)
+	# advance the shared stride phase so the feet don't slide
+	var stride: float = lerpf(walk["stride"], runc["stride"], mc_w.y) * leg
+	if speed > 0.05:
+		mc_phase += dt * speed / maxf(0.3, stride)
+	else:
+		mc_phase += dt / lerpf(walk["duration"], runc["duration"], mc_w.y) * mc_w.x
+	mc_idle_phase += dt / idle["duration"]
+	var W: Array = []
+	W.resize(mc_bones.size())
+	for j in mc_bones.size():
+		var e: Array = mc_bones[j]
+		var nm: String = e[0]
+		var q := _sample(walk, mc_phase, nm)
+		if mc_w.y > 0.001:
+			q = q.slerp(_sample(runc, mc_phase, nm), mc_w.y)
+		if mc_w.x < 0.999:
+			q = _sample(idle, mc_idle_phase, nm).slerp(q, mc_w.x)
+		var w: Quaternion = q * (e[3] as Quaternion)
+		W[j] = w
+		var pw: Quaternion = W[e[2]] if e[2] >= 0 else Quaternion.IDENTITY
+		var i: int = e[1]
+		skel.set_bone_pose_rotation(i, ((vpar_inv[i] as Quaternion) * pw.inverse() * w * (vrest[i] as Quaternion)).normalized())
+	var y := lerpf(_sample_y(walk, mc_phase), _sample_y(runc, mc_phase), mc_w.y)
+	y = lerpf(_sample_y(idle, mc_idle_phase), y, mc_w.x)
+	if hd_idx.has("body"):
+		var r: int = hd_idx["body"]
+		skel.set_bone_pose_rotation(r, ((vpar_inv[r] as Quaternion) * (vrest[r] as Quaternion)).normalized())
+		skel.set_bone_pose_position(r, root_rest + Vector3(0, y * hip_h + ground_fix, 0))
+		# plant the lowest foot on the ground (corrects small differences between the actor and the model)
+		var low := 1e9
+		for b in foot_rest:
+			low = minf(low, skel.get_bone_global_pose(b).origin.y - foot_rest[b])
+		ground_fix = clampf(ground_fix - low * 0.6, -0.12, 0.12)
+	mc_on = true
+
+## Leaving motion capture: put the bones that only mocap drives back to rest.
+func _end_mocap() -> void:
+	for e in mc_bones:
+		var i: int = e[1]
+		skel.set_bone_pose_rotation(i, ((vpar_inv[i] as Quaternion) * (vrest[i] as Quaternion)).normalized())
+	ground_fix = 0.0
+	mc_on = false
 
 static var cloth_normal: NoiseTexture2D
 
@@ -226,6 +372,12 @@ func _apply(body_y: float, body_rx: float) -> void:
 
 ## pose: walk | idle | sit | drive | wave | talk | jump | fall
 func anim(dt: float, speed: float, pose: String, t: float) -> void:
+	if hd and not mc_bones.is_empty():
+		if pose == "walk" or pose == "idle":
+			_anim_mocap(dt, speed)
+			return
+		if mc_on:
+			_end_mocap()
 	rot = {"armL": Vector3(0, 0, 0.07), "armR": Vector3(0, 0, -0.07), "foreL": Vector3(-0.15, 0, 0), "foreR": Vector3(-0.15, 0, 0)}
 	var body_y := 0.0
 	var body_rx := 0.0
@@ -287,5 +439,7 @@ func anim(dt: float, speed: float, pose: String, t: float) -> void:
 
 ## Directly set a pose (used by cricket batting).
 func set_pose(r: Dictionary, body_y: float) -> void:
+	if mc_on:
+		_end_mocap()
 	rot = r
 	_apply(body_y, 0.0)

@@ -55,8 +55,7 @@ func _water(dn: DayNight) -> void:
 
 func _trees() -> void:
 	var data: Array = U.load_json("res://assets/data/trees.json")
-	var leaf := ShaderMaterial.new()
-	leaf.shader = load("res://shaders/leaves.gdshader")
+	var leaf_shader: Shader = load("res://shaders/leaves.gdshader")
 	for k in data.size():
 		var spec: Dictionary = data[k]
 		var list: Array = spec["list"]
@@ -79,6 +78,13 @@ func _trees() -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			if part == "crown":
+				# each species has its own leaf texture (taken from the model's material)
+				var leaf := ShaderMaterial.new()
+				leaf.shader = leaf_shader
+				var src_mat := src.mesh.surface_get_material(0) as BaseMaterial3D
+				if src_mat != null:
+					leaf.set_shader_parameter("leaf_tex", src_mat.albedo_texture)
+				leaf.set_shader_parameter("wind", 0.012 if spec["species"] == "palm" else 0.018)
 				mmi.material_override = leaf
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			root.add_child(mmi)

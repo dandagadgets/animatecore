@@ -23,6 +23,7 @@ const OUT = '/home/user/animatecore/ali-godot/assets';
     return exportGLB(grp);
   });
   save('models/city.glb', city);
+  if (process.env.ONLY_CITY) { await b.close(); return; }
   // 2) tree species geometries (as single meshes) + instances
   const trees = await p.evaluate(async () => {
     const out = {}; const pairs = World.treeMeshes;

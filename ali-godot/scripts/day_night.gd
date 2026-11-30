@@ -170,7 +170,7 @@ func update(hour: float, focus: Vector3, cam: Vector3, t: float, dt: float) -> v
 	var ldir := Vector3(sdir.x, maxf(sdir.y, 0.1), sdir.z).normalized() if use_sun else mdir
 	sun.global_transform = Transform3D(Basis.looking_at(-ldir, Vector3.UP if absf(ldir.y) < 0.99 else Vector3.FORWARD), focus)
 	sun.light_color = sc if use_sun else Color("9db6ff")
-	sun.light_energy = sun_e if use_sun else night * 0.7
+	sun.light_energy = sun_e * 0.85 if use_sun else night * 0.45  # a touch lower so white walls do not blow out
 	sky_mat.set_shader_parameter("top_color", top)
 	sky_mat.set_shader_parameter("horizon_color", hor)
 	sky_mat.set_shader_parameter("sun_color", sc)

@@ -288,9 +288,13 @@ func _build_hud() -> void:
 	minimap.hud = self
 	minimap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mm_frame.add_child(minimap)
-	var keys := label("M  naqsha   ·   Esc  ruko", 16, CREAM, f_med, 4)
-	anchor(keys, 1.0, 0.0, -24, 238)
-	hud.add_child(keys)
+	# key hints on a dark see-through pill so they read over bright walls and sky
+	var pill_style := box(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 14, 0, 6)
+	pill_style.shadow_size = 0
+	var keys_pill := panel(pill_style)
+	keys_pill.add_child(label("M  naqsha   ·   Esc  ruko", 16, CREAM, f_med, 0))
+	anchor(keys_pill, 1.0, 0.0, -20, 236)
+	hud.add_child(keys_pill)
 	# cricket
 	cricket_panel = panel(box(Color(GREEN, 0.92)))
 	cricket_panel.custom_minimum_size = Vector2(460, 0)
