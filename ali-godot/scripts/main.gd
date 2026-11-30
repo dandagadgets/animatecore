@@ -57,6 +57,7 @@ func _ready() -> void:
 	W.load_from("res://assets/data/world.json")
 	models_json = U.load_json("res://assets/data/models.json")
 	quality = int(args.get("q", "2"))
+	Person.use_hd = not args.has("nohd")
 	dn.build(self, quality)
 	scen.build(self, W, dn)
 	if not args.has("nophoto"):

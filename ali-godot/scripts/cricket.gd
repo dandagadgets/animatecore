@@ -70,7 +70,7 @@ func begin() -> void:
 	game.exit_vehicle(true)
 	var p = game.player
 	p.x = BX; p.z = Z; p.heading = -PI / 2
-	var hand: BoneAttachment3D = p.model.bone_node("handR")
+	var hand: Node3D = p.model.bone_node("handR")
 	bat = Node3D.new()
 	var blade := MeshInstance3D.new()
 	var bb := BoxMesh.new()
@@ -109,6 +109,8 @@ func end_game(win: bool) -> void:
 	ball.visible = false
 	game.hud.cricket(null)
 	var att: Node = bat.get_meta("attach")
+	if att.get_parent() is BoneAttachment3D:
+		att = att.get_parent()
 	att.queue_free()
 	bowler.busy = false
 	bowler.p.root.position = Vector3(bowler.x, 0, bowler.z)

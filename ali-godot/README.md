@@ -44,7 +44,7 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
 | `scripts/main.gd` | Game hub: player, camera, input, interactions, saving, title/pause flow, test hooks |
 | `scripts/day_night.gd` | Environment, sun and moon, sky parameters, night lights |
 | `scripts/scenery.gd` | City, trees (MultiMesh with wind shader), water, wires, kites, birds |
-| `scripts/person.gd` | Rigged characters and procedural animation |
+| `scripts/person.gd` | Rigged characters, procedural animation, and retargeting onto the realistic rig |
 | `scripts/vehicles.gd` | Vehicle models, driving physics, traffic AI |
 | `scripts/npcs.gd` | Pedestrians, standing and sitting NPCs, pigeons |
 | `scripts/missions.gd`, `scripts/cricket.gd` | Missions, kites and the cricket mini-game |
@@ -55,6 +55,26 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
 | `scripts/audio.gd` | Music, ambience, engines and effects |
 | `shaders/` | Sky, water, leaves and marker shaders |
 | `tools/` | Script that re-exports the city, characters and vehicles from the web version |
+| `tools/make_person.py`, `tools/people_roster.py` | Blender + MPFB scripts that build the realistic people |
+| `assets/models/people_hd/` | Realistic people (glTF), with shared textures in `tex/` |
+
+## Realistic people
+
+The people are MakeHuman bodies (CC0 assets) built in Blender 4.2 with the MPFB 2 extension. The shalwar kameez,
+waistcoat, dupatta, topi, pagri, beard and moustache are modelled by `tools/make_person.py` from each body's own
+surface, so they fit every body shape and use its skin weights. Every character has a 53-bone game rig. The
+game's procedural poses are retargeted onto that rig at run time, so walking, sitting, driving and cricket all
+work unchanged.
+
+To rebuild them, first install MPFB 2 in Blender and unpack the MakeHuman system assets into its user data folder.
+Then run:
+
+```bash
+python3 tools/people_roster.py /tmp/people_cfg
+for f in /tmp/people_cfg/*.json; do blender -b --python tools/make_person.py -- "$f" assets/models/people_hd/$(basename "$f" .json).gltf; done
+```
+
+Add `nohd` to the game's command line to compare with the old low-poly people.
 
 ## Building
 
