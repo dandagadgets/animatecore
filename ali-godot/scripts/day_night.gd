@@ -139,7 +139,13 @@ func register_city(node: Node) -> void:
 				mat.emission_enabled = true
 				emis_mats.append([mat, 2.6])
 			elif n.begins_with("sign"):
+				# crisp 4x atlas with properly shaped Urdu (tools/sign_atlas.py), same layout as the exported one
+				var atlas: Texture2D = load("res://assets/textures/sign_atlas.png")
+				mat.albedo_texture = atlas
+				mat.cull_mode = BaseMaterial3D.CULL_BACK  # no mirrored lettering on the back of single-sided signs
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				mat.emission_enabled = true
+				mat.emission_texture = atlas
 				emis_mats.append([mat, 1.2])
 			elif n.begins_with("glow"):
 				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

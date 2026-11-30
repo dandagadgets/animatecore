@@ -100,9 +100,10 @@ def plate(path, text="LHR 786"):
     d.text((W * 0.58, H * 0.56), text, font=f, fill="#111111", anchor="mm")
     im.resize((512, 128), Image.LANCZOS).save(path)
 
-panel(os.path.join(OUT, "truck_art_0.png"), 1, "#ffcc00")
-panel(os.path.join(OUT, "truck_art_1.png"), 2, "#e6007e")
-panel(os.path.join(OUT, "truck_art_2.png"), 3, "#ff6a00")
+# crown, doors and tailgate (2:1) and the long cargo sides (4:1), drawn at high resolution so they stay sharp
+for k, bg in enumerate(["#ffcc00", "#e6007e", "#ff6a00"]):
+    panel(os.path.join(OUT, "truck_art_%d.png" % k), k + 1, bg, 2048, 1024)
+    panel(os.path.join(OUT, "truck_side_%d.png" % k), k + 11, bg, 2048, 512)
 panel(os.path.join(OUT, "rickshaw_art.png"), 4, "#111111", 1024, 256, text=False)
 plate(os.path.join(OUT, "plate.png"))
 print("ok")

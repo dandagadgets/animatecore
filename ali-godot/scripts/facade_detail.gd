@@ -10,6 +10,17 @@ const FLOOR := 3.5
 const WW := 4.0 * 124.0 / 256.0
 
 var parts := {}   # part name -> Array of [Transform3D, Color]
+var lamps := {}   # 4 m grid cell -> lamp positions (keep balconies and AC units clear of lamp posts)
+
+func _near_lamp(p: Vector3) -> bool:
+	var cx := floori(p.x / 4.0)
+	var cz := floori(p.z / 4.0)
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for l in lamps.get(Vector2i(cx + dx, cz + dz), []):
+				if Vector2(p.x - l.x, p.z - l.y).length() < 1.8:
+					return true
+	return false
 
 ## Pieces are grouped per part and per 100 m chunk, so off-screen and distant chunks are culled.
 func _add(part: String, t: Transform3D, c: Color = Color.WHITE) -> void:
@@ -23,6 +34,13 @@ func build(parent: Node3D, quality: int) -> void:
 	if d == null:
 		return
 	var cells: Dictionary = d["cells"]
+	var wd = U.load_json("res://assets/data/world.json")
+	if wd != null:
+		for l in wd["lamps"]:
+			var k := Vector2i(floori(float(l[0]) / 4.0), floori(float(l[1]) / 4.0))
+			if not lamps.has(k):
+				lamps[k] = []
+			lamps[k].append(Vector2(l[0], l[1]))
 	for f in d["facades"]:
 		var cx: float = f[0]; var y: float = f[1]; var cz: float = f[2]
 		var w: float = f[3]; var h: float = f[4]; var dd: float = f[5]; var ry: float = f[6]; var off: float = f[7]
@@ -69,6 +87,8 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 			if not cells.has(key):
 				continue
 			var c: Dictionary = cells[key]
+			if _near_lamp(o + u * sc + n * 0.6):
+				continue
 			var put := func(part: String, s: float, out: float, base: float, sz: Vector3, col: Color = Color.WHITE) -> void:
 				var p := o + u * s + n * (out + sz.z / 2.0) + Vector3(0, base + sz.y / 2.0, 0)
 				_add(part, Transform3D(basis_for.call(sz), p), col)

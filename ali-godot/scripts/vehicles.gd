@@ -3,10 +3,14 @@ extends RefCounted
 ## Vehicle models, arcade driving physics for the player, and left-hand traffic AI on the road graph.
 
 const DEF := {
-	"rickshaw": {"len": 2.7, "wid": 1.4, "max": 17.0, "accel": 7.5, "brake": 14.0, "turn": 2.1, "seat": Vector3(0, 0.16, 0.32), "pass": Vector3(0, 0.14, -0.75), "horn": "rickshaw", "cam": 6.5, "lean": 0.07},
-	"bike": {"len": 1.9, "wid": 0.7, "max": 25.0, "accel": 10.0, "brake": 16.0, "turn": 2.5, "seat": Vector3(0, 0.33, -0.18), "pass": Vector3(0, 0.36, -0.6), "horn": "bike", "cam": 5.5, "lean": 0.32},
-	"car": {"len": 3.6, "wid": 1.55, "max": 27.0, "accel": 8.5, "brake": 16.0, "turn": 1.8, "seat": Vector3(-0.35, -0.08, -0.1), "pass": Vector3(0.35, -0.08, -0.1), "horn": "rickshaw", "cam": 7.5, "lean": 0.03},
-	"truck": {"len": 8.0, "wid": 2.5, "max": 14.0, "accel": 4.0, "brake": 10.0, "turn": 1.2, "seat": Vector3(-0.6, 0.9, 2.9), "pass": Vector3(0.6, 0.9, 2.9), "horn": "truck", "cam": 12.0, "lean": 0.02},
+	"rickshaw": {"len": 2.7, "wid": 1.4, "max": 17.0, "accel": 7.5, "brake": 14.0, "turn": 2.1, "seat": Vector3(0, 0.16, 0.32), "pass": Vector3(0, 0.14, -0.75), "horn": "rickshaw", "cam": 6.5, "lean": 0.07,
+		"hands": [Vector3(0.33, 1.02, 0.62), Vector3(-0.33, 1.02, 0.62)], "feet": [Vector3(0.14, 0.43, 0.6), Vector3(-0.14, 0.43, 0.6)]},
+	"bike": {"len": 1.9, "wid": 0.7, "max": 25.0, "accel": 10.0, "brake": 16.0, "turn": 2.5, "seat": Vector3(0, 0.33, -0.18), "pass": Vector3(0, 0.36, -0.6), "horn": "bike", "cam": 5.5, "lean": 0.32,
+		"hands": [Vector3(0.33, 1.03, 0.43), Vector3(-0.33, 1.03, 0.43)], "feet": [Vector3(0.2, 0.33, 0.03), Vector3(-0.2, 0.33, 0.03)]},
+	"car": {"len": 3.6, "wid": 1.55, "max": 27.0, "accel": 8.5, "brake": 16.0, "turn": 1.8, "seat": Vector3(-0.35, 0.0, -0.1), "pass": Vector3(0.35, 0.0, -0.1), "horn": "rickshaw", "cam": 7.5, "lean": 0.03,
+		"hands": [Vector3(-0.2, 1.0, 0.47), Vector3(-0.5, 1.0, 0.47)], "feet": [Vector3(-0.27, 0.32, 0.82), Vector3(-0.45, 0.32, 0.82)]},
+	"truck": {"len": 8.0, "wid": 2.5, "max": 14.0, "accel": 4.0, "brake": 10.0, "turn": 1.2, "seat": Vector3(-0.6, 1.02, 2.3), "pass": Vector3(0.6, 1.02, 2.3), "horn": "truck", "cam": 12.0, "lean": 0.02,
+		"hands": [Vector3(-0.44, 2.05, 2.72), Vector3(-0.76, 2.05, 2.72)], "feet": [Vector3(-0.5, 1.12, 2.85), Vector3(-0.72, 1.12, 2.85)]},
 }
 
 class Vehicle:
@@ -65,6 +69,7 @@ func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic:
 				if mat != null:
 					_tune_mat(mat)
 	root.add_child(v.node)
+	_contact_shadow(v)
 	v.x = x; v.z = z; v.heading = h
 	v.traffic = traffic
 	v.parked = not traffic
@@ -73,6 +78,54 @@ func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic:
 	sync(v, 0.0)
 	list.append(v)
 	return v
+
+static var blob_tex: ImageTexture
+static var tyre_tex: ImageTexture
+
+static func _soft_blob(size: int, power: float, squareness: float) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var u := absf(x / float(size - 1) * 2.0 - 1.0)
+			var w := absf(y / float(size - 1) * 2.0 - 1.0)
+			var d := pow(pow(u, squareness) + pow(w, squareness), 1.0 / squareness)
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), power)
+			img.set_pixel(x, y, Color(0, 0, 0, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+## Ambient-occlusion style contact shadows: a soft dark footprint under the body and a tight one under each tyre.
+func _contact_shadow(v: Vehicle) -> void:
+	if blob_tex == null:
+		blob_tex = _soft_blob(64, 1.4, 3.0)
+		tyre_tex = _soft_blob(32, 1.8, 2.0)
+	var L: float = v.def["len"]
+	var Wd: float = v.def["wid"]
+	var body := Decal.new()
+	body.texture_albedo = blob_tex
+	body.size = Vector3(Wd + 0.5, 1.2, L + 0.6)
+	body.position = Vector3(0, 0.3, 0)
+	body.albedo_mix = 1.0
+	body.modulate = Color(1, 1, 1, 0.72)
+	body.upper_fade = 0.2
+	body.lower_fade = 0.2
+	body.cull_mask = 1  # only the ground, not the vehicle itself
+	v.node.add_child(body)
+	var wheels: Array = {
+		"car": [Vector3(0.72, 0, 1.22), Vector3(-0.72, 0, 1.22), Vector3(0.72, 0, -1.22), Vector3(-0.72, 0, -1.22)],
+		"rickshaw": [Vector3(0, 0, 1.05), Vector3(0.62, 0, -0.85), Vector3(-0.62, 0, -0.85)],
+		"bike": [Vector3(0, 0, 0.66), Vector3(0, 0, -0.63)],
+		"truck": [Vector3(1.0, 0, 2.95), Vector3(-1.0, 0, 2.95), Vector3(0.85, 0, -1.95), Vector3(-0.85, 0, -1.95), Vector3(0.85, 0, -2.95), Vector3(-0.85, 0, -2.95)],
+	}.get(v.type, [])
+	for wp in wheels:
+		var d := Decal.new()
+		d.texture_albedo = tyre_tex
+		var big: bool = v.type == "truck"
+		d.size = Vector3(0.75 if big else 0.42, 0.8, 1.1 if big else 0.6)
+		d.position = wp + Vector3(0, 0.2, 0)
+		d.modulate = Color(1, 1, 1, 0.9)
+		d.cull_mask = 1
+		v.node.add_child(d)
 
 var tuned := {}
 ## Paint gets clear coat, glass is see-through, lamps light up at night, painted art shows from both sides.
@@ -94,8 +147,9 @@ func _tune_mat(mat: StandardMaterial3D) -> void:
 	elif n.begins_with("glow") or n.begins_with("tail") or n.begins_with("amber"):
 		mat.emission_enabled = true
 		game.dn.emis_mats.append([mat, 3.0 if n.begins_with("glow") else 1.6])
-	elif n.begins_with("art") or n.begins_with("canvas"):
+	elif n.begins_with("art") or n.begins_with("canvas") or n.begins_with("plate"):
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	elif n.begins_with("chrome") or n.begins_with("chain"):
 		mat.roughness = 0.12
 
@@ -126,10 +180,12 @@ func update_circles(v: Vehicle) -> void:
 		var o := 0.0 if n == 1 else (float(i) / (n - 1) - 0.5) * (L - wd)
 		v.circ.append(Vector3(v.x + fx * o, v.z + fz * o, r))
 
+const ROAD_TOP := 0.045  # asphalt surface height, so tyres sit on the road instead of in it
+
 func sync(v: Vehicle, t: float) -> void:
-	var y := 0.0
+	var y := ROAD_TOP
 	if v.type == "rickshaw" and absf(v.speed) > 1.0:
-		y = absf(sin(t * 22.0 + v.x)) * 0.025
+		y += absf(sin(t * 22.0 + v.x)) * 0.025
 	v.node.position = Vector3(v.x, y, v.z)
 	v.node.rotation = Vector3(0, v.heading, v.lean)
 
@@ -237,6 +293,7 @@ func spawn_traffic(n: int) -> void:
 		driver.anim(0.0, 0.0, "drive", 0.0)
 		driver.root.position = v.def["seat"]
 		v.node.add_child(driver.root)
+		driver.reach(v.node, v.def["hands"], v.def["feet"])
 		tc.v = v
 		_set_edge(tc)
 		var tp := _target(tc)

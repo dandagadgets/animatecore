@@ -440,6 +440,7 @@ func _process(dt: float) -> void:
 		p.model.root.rotation.y = p.heading
 	if p.vehicle != null:
 		p.model.anim(0.0, 0.0, "drive", time)
+		p.model.reach(p.vehicle.node, p.vehicle.def["hands"], p.vehicle.def["feet"])
 		for l in p.vehicle.lights:
 			(l as SpotLight3D).light_energy = dn.night * 5.0
 	chai_t = maxf(0.0, chai_t - dt)

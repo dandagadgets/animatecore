@@ -98,37 +98,52 @@ func _quad_mat(col: Color, unshaded: bool) -> StandardMaterial3D:
 
 ## Two-stroke exhaust (bluish for rickshaws) trailing behind a vehicle.
 func exhaust(v) -> void:
+	# many small, softly rotating puffs that grow and fade quickly instead of one flat blob
 	var p := GPUParticles3D.new()
 	var rick: bool = v.type == "rickshaw"
-	p.amount = 14 if rick else 8
-	p.lifetime = 1.8
+	var bike: bool = v.type == "bike"
+	p.amount = 26 if rick else 18
+	p.lifetime = 1.3
 	p.local_coords = false
+	p.randomness = 0.6
 	p.visibility_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 8, 12))
 	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, 0.3, -1)
-	pm.spread = 18.0
-	pm.initial_velocity_min = 0.4; pm.initial_velocity_max = 1.0
-	pm.gravity = Vector3(0, 0.35, 0)
-	pm.scale_min = 0.5; pm.scale_max = 0.9
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.04
+	pm.direction = Vector3(0, 0.25, -1)
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.6; pm.initial_velocity_max = 1.4
+	pm.damping_min = 1.2; pm.damping_max = 2.0
+	pm.gravity = Vector3(0, 0.45, 0)
+	pm.angle_min = 0.0; pm.angle_max = 360.0
+	pm.angular_velocity_min = -40.0; pm.angular_velocity_max = 40.0
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 2.5
+	pm.scale_min = 0.35; pm.scale_max = 0.6
 	var sc := Curve.new()
-	sc.add_point(Vector2(0, 0.35)); sc.add_point(Vector2(1, 1.6))
+	sc.add_point(Vector2(0, 0.25)); sc.add_point(Vector2(0.4, 0.9)); sc.add_point(Vector2(1, 1.9))
 	var sct := CurveTexture.new()
 	sct.curve = sc
 	pm.scale_curve = sct
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0.75, 0.8, 0.9, 0.42) if rick else Color(0.55, 0.55, 0.55, 0.3))
-	gr.set_color(1, Color(0.7, 0.72, 0.75, 0.0))
+	var base := Color(0.62, 0.66, 0.74) if rick else Color(0.5, 0.5, 0.52)
+	gr.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
+	gr.colors = PackedColorArray([Color(base, 0.0), Color(base, 0.17 if rick else 0.1), Color(base.lightened(0.1), 0.06), Color(base.lightened(0.25), 0.0)])
 	var grt := GradientTexture1D.new()
 	grt.gradient = gr
 	pm.color_ramp = grt
 	p.process_material = pm
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.5, 0.5)
-	qm.material = _quad_mat(Color(1, 1, 1, 1), false)
+	qm.size = Vector2(0.45, 0.45)
+	var m := _quad_mat(Color(1, 1, 1, 1), false)
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.4
+	qm.material = m
 	p.draw_pass_1 = qm
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var back: float = -v.def["len"] * 0.5
-	p.position = Vector3(0.35 if v.type != "bike" else 0.15, 0.3, back)
+	p.position = Vector3(0.16 if bike else 0.35, 0.3 if bike else 0.28, back + (0.25 if bike else 0.0))  # at the muffler / tail pipe
 	v.node.add_child(p)
 
 func steam(parent: Node3D, pos: Vector3, amount: int = 12, size: float = 0.45) -> void:

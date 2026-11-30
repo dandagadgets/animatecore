@@ -241,11 +241,9 @@ func _wall_dressing(wx: float, wz: float, n: Vector3, rich: bool) -> void:
 	var r := rng.randf()
 	var p := Vector3(wx, 0, wz)
 	# continuous dirty band at the bottom of the wall
-	_wall_decal("base_grime", p + Vector3(0, 0.75, 0), n, rng.randf_range(4.5, 6.5), rng.randf_range(1.3, 1.9), "", 0.9)
-	if r < 0.3:
-		_wall_decal(U.pick(["grime_a", "grime_b"]), p + Vector3(0, rng.randf_range(0.8, 2.6), 0), n, rng.randf_range(3.0, 6.0), rng.randf_range(2.2, 4.5))
-	elif r < 0.42:
-		_wall_decal("streaks", p + Vector3(0, rng.randf_range(3.5, 6.0), 0), n, rng.randf_range(2.5, 4.5), rng.randf_range(2.5, 4.0))
+	_wall_decal("base_grime", p + Vector3(0, 0.55, 0), n, rng.randf_range(4.5, 6.5), rng.randf_range(0.9, 1.2), "", 0.35)
+	if r < 0.42:
+		pass  # plain clean plaster (no blotchy stains)
 	elif r < 0.6:
 		_wall_decal("poster_%d" % rng.randi_range(0, 4), p + Vector3(0, rng.randf_range(1.5, 2.3), 0), n, 0.75, 1.0)
 		if rng.randf() < 0.6:
@@ -296,7 +294,7 @@ func _place_along_streets() -> void:
 				elif r < 0.22:
 					_put("cylinder", qx, qz, 0.12, rng.randf() * 3.0)
 				elif r < 0.27:
-					_put("generator", qx, qz, 0.12, face)
+					_put("crates", qx, qz, 0.12, face)  # no loose generators sitting in the walkway
 				elif r < 0.31:
 					_put("cooler", qx, qz, 0.12, face)
 				elif r < 0.35:

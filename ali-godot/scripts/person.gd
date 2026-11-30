@@ -437,6 +437,65 @@ func anim(dt: float, speed: float, pose: String, t: float) -> void:
 		rot["head"] = Vector3(sin(t * 5.0) * 0.04, sin(t * 1.5) * 0.15, 0)
 	_apply(body_y, body_rx)
 
+## Two-bone IK: bend a limb (upper, lower) so its end bone reaches a world-space target.
+## The elbow/knee bends towards `pole` (world space). Realistic people only.
+func _ik(upper: String, lower: String, end: String, target: Vector3, pole: Vector3) -> void:
+	var ui := skel.find_bone(upper)
+	var li := skel.find_bone(lower)
+	var ei := skel.find_bone(end)
+	if ui < 0 or li < 0 or ei < 0:
+		return
+	var inv := skel.global_transform.affine_inverse()
+	var T := inv * target
+	var P := inv * pole
+	var gu := skel.get_bone_global_pose(ui)
+	var gl := skel.get_bone_global_pose(li)
+	var ge := skel.get_bone_global_pose(ei)
+	var S := gu.origin
+	var l1 := (gl.origin - S).length()
+	var l2 := (ge.origin - gl.origin).length()
+	var to_t := T - S
+	var dist := clampf(to_t.length(), absf(l1 - l2) + 0.01, l1 + l2 - 0.005)
+	var dir := to_t.normalized()
+	var a := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var pv := (P - S)
+	pv = (pv - dir * pv.dot(dir)).normalized()
+	var E := S + dir * a + pv * h
+	# upper bone: swing its current direction onto the elbow
+	var cur_u := (gl.origin - S).normalized()
+	var new_gu_basis := Basis(Quaternion(cur_u, (E - S).normalized())) * gu.basis
+	var par := skel.get_bone_parent(ui)
+	var pg := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+	skel.set_bone_pose_rotation(ui, (pg.inverse() * new_gu_basis).get_rotation_quaternion())
+	# lower bone: swing onto the target
+	gl = skel.get_bone_global_pose(li)
+	ge = skel.get_bone_global_pose(ei)
+	var cur_l := (ge.origin - gl.origin).normalized()
+	var new_gl_basis := Basis(Quaternion(cur_l, (T - gl.origin).normalized())) * gl.basis
+	var gu2 := skel.get_bone_global_pose(ui).basis
+	skel.set_bone_pose_rotation(li, (gu2.inverse() * new_gl_basis).get_rotation_quaternion())
+
+## Put hands on the controls and feet on pegs / floor. Points are in the vehicle's local space.
+func reach(vehicle: Node3D, hands: Array, feet: Array) -> void:
+	if not hd or vehicle == null:
+		return
+	var vt := vehicle.global_transform
+	var up := vt.basis.y
+	var fwd := vt.basis.z
+	if hands.size() == 2:
+		for k in 2:
+			var sd := "l" if k == 0 else "r"
+			var side := vt.basis.x * (1.0 if k == 0 else -1.0)
+			var tgt: Vector3 = vt * (hands[k] as Vector3)
+			_ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, tgt, tgt + side * 0.6 - up * 0.5 - fwd * 0.3)
+	if feet.size() == 2:
+		for k in 2:
+			var sd := "l" if k == 0 else "r"
+			var side := vt.basis.x * (1.0 if k == 0 else -1.0)
+			var tgt: Vector3 = vt * (feet[k] as Vector3)
+			_ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, tgt, tgt + fwd * 0.8 + up * 0.5 + side * 0.15)
+
 ## Directly set a pose (used by cricket batting).
 func set_pose(r: Dictionary, body_y: float) -> void:
 	if mc_on:
