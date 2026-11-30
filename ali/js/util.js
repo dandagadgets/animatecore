@@ -45,6 +45,7 @@ class GeoBuilder {
   }
   // Box with repeating facade texture on the walls; roof stays plain.
   facade(x, y, z, w, h, d, color, ry = 0, off = 0) {
+    (GeoBuilder.facades = GeoBuilder.facades || []).push([x, y, z, w, h, d, ry, off]);
     const g = new THREE.BoxGeometry(w, h, d);
     const uv = g.attributes.uv, sizes = [[d, h], [d, h], null, null, [w, h], [w, h]];
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {

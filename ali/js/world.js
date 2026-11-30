@@ -632,6 +632,66 @@ World.fillBlock = function (x0, x1, z0, z1, style) {
   }
 };
 World.excl = [];
+// Real depth on the painted facades: concrete chajjas over the windows, sills, frames, balconies with railings
+// and AC units, placed exactly where the facade texture paints its windows (4 m bays x 3.5 m floors).
+World.buildFacadeDetails = function () {  // used by the browser version only on request (heavy)
+  const d = this.det, cells = Gfx.facadeCells || {};
+  const list = GeoBuilder.facades || [];
+  const frac = v => v - Math.floor(v);
+  for (const [cx, y, cz, w, h, dd, ry, off] of list) {
+    if (ry !== 0 || h < 5) continue;
+    // the four walls: origin corner, direction along the wall (u grows with s), outward normal, length
+    const faces = [
+      { ox: cx + w / 2, oz: cz + dd / 2, ux: 0, uz: -1, nx: 1, nz: 0, len: dd },
+      { ox: cx - w / 2, oz: cz - dd / 2, ux: 0, uz: 1, nx: -1, nz: 0, len: dd },
+      { ox: cx - w / 2, oz: cz + dd / 2, ux: 1, uz: 0, nx: 0, nz: 1, len: w },
+      { ox: cx + w / 2, oz: cz - dd / 2, ux: -1, uz: 0, nx: 0, nz: -1, len: w },
+    ];
+    for (const F of faces) {
+      const along = F.ux !== 0;
+      // a box lying on the wall: s = distance along, o = distance out from the wall
+      const put = (s, o, yy, sw, sh, so, col) => {
+        const px = F.ox + F.ux * s + F.nx * o, pz = F.oz + F.uz * s + F.nz * o;
+        d.box(px, yy, pz, along ? sw : so, sh, along ? so : sw, col);
+      };
+      // first bay boundary at or after s = 0: u*4 integer, u = s/16 + off
+      const s0 = (Math.ceil((off) * 4) / 4 - off) * 16;
+      for (let sb = s0 - 4; sb < F.len; sb += 4) {
+        const sc = sb + 2;  // bay centre
+        if (sc - 1.3 < 0.3 || sc + 1.3 > F.len - 0.3) continue;
+        const bx = Math.floor(frac(sc / 16 + off) * 4) % 4;
+        for (let y0 = 3.5; y0 + 3.5 <= h - 0.3; y0 += 3.5) {
+          const vmid = frac((y0 + 1.75) / 14);
+          const fy = Math.floor((1 - vmid) * 4) % 4;
+          const c = cells[fy * 4 + bx];
+          if (!c) continue;
+          const top = y + y0 + 3.5;
+          if (c.kind < 0.1) {  // AC unit
+            put(sc - 0.04, 0.3, top - 3.5 * 0.62 - 0.27, 0.86, 0.55, 0.6, '#dcdcd6');
+            put(sc - 0.04, 0.61, top - 3.5 * 0.62 - 0.22, 0.7, 0.42, 0.02, '#6f7478');
+            continue;
+          }
+          const wy0 = top - 3.5 * (196 + (c.door ? 26 : 0)) / 256, wy1 = top - 3.5 * 46 / 256, ww = 4 * 124 / 256;
+          // chajja: thin concrete sunshade
+          put(sc, 0.25, top - 3.5 * 42 / 256, ww + 0.55, 0.09, 0.5, '#ece7dc');
+          if (c.door) {
+            // balcony slab, railing posts and top rail
+            put(sc, 0.45, wy0 - 0.12, ww + 0.5, 0.12, 0.9, '#e6e0d4');
+            for (let k = 0; k <= 12; k++) put(sc - (ww + 0.4) / 2 + k * (ww + 0.4) / 12, 0.86, wy0, 0.03, 0.95, 0.03, '#2a2a2a');
+            put(sc, 0.86, wy0 + 0.95, ww + 0.45, 0.05, 0.06, '#2a2a2a');
+            for (const sd of [-1, 1]) for (let k = 1; k <= 6; k++) put(sc + sd * (ww + 0.42) / 2, 0.86 - k * 0.13, wy0, 0.03, 0.95, 0.03, '#2a2a2a');
+          } else {
+            put(sc, 0.06, wy0 - 0.07, ww + 0.25, 0.07, 0.14, '#f3efe6');  // sill
+          }
+          // frame: jambs and lintel stand out from the wall
+          const fc = c.fc || '#ffffff';
+          for (const sd of [-1, 1]) put(sc + sd * (ww / 2 + 0.02), 0.035, wy0, 0.1, wy1 - wy0, 0.07, fc);
+          if (!c.arched) put(sc, 0.035, wy1 - 0.02, ww + 0.24, 0.12, 0.07, fc);
+        }
+      }
+    }
+  }
+};
 World.excluded = function (x, z, w, d) { return this.excl.some(e => x + w / 2 > e[0] && x - w / 2 < e[1] && z + d / 2 > e[2] && z - d / 2 < e[3]); };
 World.roofKite = function (x, y, z) { this.roofTops = this.roofTops || []; this.roofTops.push([x, y, z]); };
 

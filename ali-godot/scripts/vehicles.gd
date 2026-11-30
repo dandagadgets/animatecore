@@ -62,10 +62,8 @@ func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic:
 		if mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
 				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
-				if mat != null and mat.resource_name.begins_with("paint") and not mat.clearcoat_enabled:
-					mat.clearcoat_enabled = true
-					mat.clearcoat = 0.7
-					mat.clearcoat_roughness = 0.12
+				if mat != null:
+					_tune_mat(mat)
 	root.add_child(v.node)
 	v.x = x; v.z = z; v.heading = h
 	v.traffic = traffic
@@ -75,6 +73,31 @@ func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic:
 	sync(v, 0.0)
 	list.append(v)
 	return v
+
+var tuned := {}
+## Paint gets clear coat, glass is see-through, lamps light up at night, painted art shows from both sides.
+func _tune_mat(mat: StandardMaterial3D) -> void:
+	if tuned.has(mat):
+		return
+	tuned[mat] = true
+	var n := mat.resource_name
+	if n.begins_with("paint"):
+		mat.clearcoat_enabled = true
+		mat.clearcoat = 0.7
+		mat.clearcoat_roughness = 0.12
+	elif n.begins_with("glass"):
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.05, 0.06, 0.07, 0.42)
+		mat.roughness = 0.03
+		mat.metallic_specular = 0.9
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif n.begins_with("glow") or n.begins_with("tail") or n.begins_with("amber"):
+		mat.emission_enabled = true
+		game.dn.emis_mats.append([mat, 3.0 if n.begins_with("glow") else 1.6])
+	elif n.begins_with("art") or n.begins_with("canvas"):
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif n.begins_with("chrome") or n.begins_with("chain"):
+		mat.roughness = 0.12
 
 func add_headlights(v: Vehicle) -> void:
 	var front: float = v.def["len"] * 0.5

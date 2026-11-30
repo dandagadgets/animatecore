@@ -23,6 +23,9 @@ const OUT = '/home/user/animatecore/ali-godot/assets';
     return exportGLB(grp);
   });
   save('models/city.glb', city);
+  // building boxes and the facade texture's window layout, for the 3D window details built in Godot
+  const fac = await p.evaluate(() => JSON.stringify({ facades: (GeoBuilder.facades || []).map(f => f.map(v => +(+v).toFixed(3))), cells: Gfx.facadeCells }));
+  fs.writeFileSync(path.join(OUT, 'data/facades.json'), fac); console.log('wrote data/facades.json', fac.length);
   if (process.env.ONLY_CITY) { await b.close(); return; }
   // 2) tree species geometries (as single meshes) + instances
   const trees = await p.evaluate(async () => {

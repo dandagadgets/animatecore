@@ -79,9 +79,14 @@ func update(dt: float, night: float, crowd: float, in_city: bool, veh_kind: Stri
 	elif veh_kind == "car":
 		rate = 0.55 + sp * 0.03
 	elif veh_kind == "bike":
-		rate = 0.8 + sp * 0.035
-	engine.pitch_scale = clampf(rate, 0.3, 3.0)
-	_fade(engine, (0.35 if veh_kind == "car" else 0.55) if (driving and sound_on) else 0.0, dt)
+		# eases off towards top speed instead of climbing in a straight line
+		rate = 0.8 + 0.75 * (1.0 - exp(-sp / 10.0))
+	# glide to the new pitch so gear changes and bumps don't make it jump
+	engine.pitch_scale = clampf(U.damp(engine.pitch_scale, rate, 4.0, dt), 0.3, 3.0)
+	var vol := 0.35 if veh_kind == "car" else 0.55
+	if veh_kind == "bike":
+		vol *= db_to_linear(-10.0)
+	_fade(engine, vol if (driving and sound_on) else 0.0, dt)
 	if not driving and engine.playing and db_to_linear(engine.volume_db) < 0.002:
 		engine.stop()
 		engine_kind = ""

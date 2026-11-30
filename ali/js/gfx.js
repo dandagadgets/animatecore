@@ -129,12 +129,13 @@ const Gfx = {
       h.fillStyle = '#cfcfcf'; h.fillRect(0, Y + cell - 14 * k, S, 8 * k);
       for (let bx = 0; bx < 4; bx++) {
         const X = bx * cell, kind = r();
+        (this.facadeCells = this.facadeCells || {})[fy * 4 + bx] = { kind, arched: kind > 0.62, door: kind > 0.84, shut: kind < 0.3 };
         if (kind < 0.1) { // blank wall with an AC unit
           x.fillStyle = '#e6e6e2'; x.fillRect(X + 70 * k, Y + 90 * k, 110 * k, 70 * k); x.fillStyle = '#9aa0a3'; for (let i = 0; i < 9; i++) x.fillRect(X + 78 * k + i * 11 * k, Y + 98 * k, 5 * k, 54 * k);
           h.fillStyle = '#f0f0f0'; h.fillRect(X + 70 * k, Y + 90 * k, 110 * k, 70 * k); continue;
         }
         const wx = X + 66 * k, wy = Y + 46 * k, ww = 124 * k, wh = 150 * k, arched = kind > 0.62, door = kind > 0.84;
-        const fc = frameCols[Math.floor(r() * frameCols.length)];
+        const fc = frameCols[Math.floor(r() * frameCols.length)]; this.facadeCells[fy * 4 + bx].fc = fc;
         // chajja (sunshade) above the window and its shadow
         x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(wx - 22 * k, wy - 14 * k, ww + 44 * k, 22 * k);
         x.fillStyle = '#f2efe8'; x.fillRect(wx - 26 * k, wy - 28 * k, ww + 52 * k, 14 * k); h.fillStyle = '#ffffff'; h.fillRect(wx - 26 * k, wy - 28 * k, ww + 52 * k, 14 * k);

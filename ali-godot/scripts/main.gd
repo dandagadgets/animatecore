@@ -2,6 +2,7 @@ extends Node3D
 ## ALI - game hub: player, camera, input, interactions, saving, title/pause flow and test hooks.
 
 const KAMEEZ_COUNT := 9
+const DAY_SECONDS := 2160.0  # one game day = 36 real minutes, so light changes slowly
 const SAVE_PATH := "user://ali_save.json"
 
 class Player:
@@ -24,6 +25,7 @@ var missions := Missions.new()
 var vfx := Fx.new()
 var weather := Weather.new()
 var detail := StreetDetail.new()
+var facades := FacadeDetail.new()
 var hud: Hud
 var audio: AudioMgr
 var cam: Camera3D
@@ -78,6 +80,7 @@ func _ready() -> void:
 		weather.cloud = 1.0 if args["weather"] in ["rain", "smog"] else 0.0
 		weather.smog = 1.0 if args["weather"] == "smog" else 0.0
 	detail.build(self, W, weather, models_json)
+	facades.build(self, quality)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -386,14 +389,24 @@ func _poll_actions() -> void:
 		horn()
 
 # ---------- frame ----------
+## Mouse is captured while playing and visible in menus (title, pause, map, dialogs).
+func _sync_mouse() -> void:
+	if args.has("nocapture") or not get_window().has_focus():
+		return
+	var menu: bool = mode == "title" or hud.pause_open or hud.title.visible or hud.bigmap.visible or hud.dialog_open
+	var want := Input.MOUSE_MODE_VISIBLE if menu or mode == "cine" else Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
 func _process(dt: float) -> void:
+	_sync_mouse()
 	dt = minf(dt, 0.05)
 	_poll_actions()
 	var paused := hud.pause_open
 	if not paused:
 		time += dt
 		if mode in ["play", "cricket", "cine"] and not args.has("freeze"):
-			hour = fmod(hour + dt * 24.0 / 720.0, 24.0)
+			hour = fmod(hour + dt * 24.0 / DAY_SECONDS, 24.0)
 	var p := player
 	if mode == "play" and not hud.dialog_open and not paused:
 		if p.vehicle != null:
@@ -433,7 +446,7 @@ func _process(dt: float) -> void:
 	var fz: float = p.vehicle.z if p.vehicle != null else p.z
 	var focus := Vector3(-50, 0, 10) if mode == "title" else Vector3(fx, 0, fz)
 	dn.update(hour, focus, cam.global_position, time, dt)
-	var hour_dt := dt * 24.0 / 720.0 if (mode in ["play", "cricket", "cine"] and not paused and not args.has("freeze")) else 0.0
+	var hour_dt := dt * 24.0 / DAY_SECONDS if (mode in ["play", "cricket", "cine"] and not paused and not args.has("freeze")) else 0.0
 	weather.update(dt, hour_dt, cam.global_position, dn.sun)
 	vfx.update(dt, p.vehicle.speed if p.vehicle != null else 0.0, weather.flash)
 	if mode in ["play", "cricket", "cine"]:

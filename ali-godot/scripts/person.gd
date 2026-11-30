@@ -403,8 +403,8 @@ func anim(dt: float, speed: float, pose: String, t: float) -> void:
 	if pose == "jump":
 		rot["legL"] = Vector3(-0.7, 0, 0); rot["shinL"] = Vector3(1.1, 0, 0)
 		rot["legR"] = Vector3(0.2, 0, 0); rot["shinR"] = Vector3(0.7, 0, 0)
-		rot["armL"] = Vector3(0, 0, 0.9); rot["armR"] = Vector3(0, 0, -0.9)
-		rot["foreL"] = Vector3(-0.6, 0, 0); rot["foreR"] = Vector3(-0.6, 0, 0)
+		rot["armL"] = Vector3(-0.35, 0, 0.3); rot["armR"] = Vector3(0.25, 0, -0.3)
+		rot["foreL"] = Vector3(-0.7, 0, 0); rot["foreR"] = Vector3(-0.7, 0, 0)
 		_apply(0.0, 0.0)
 		return
 	var amp := clampf(speed / 4.0, 0.0, 1.2)
