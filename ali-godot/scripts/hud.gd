@@ -640,7 +640,7 @@ func update(dt: float) -> void:
 	var m := floori((g.hour - h) * 60.0)
 	var hh := h % 12
 	if hh == 0: hh = 12
-	clock_lbl.text = "%d:%02d %s" % [hh, m - m % 5, "AM" if h < 12 else "PM"]
+	clock_lbl.text = "%d:%02d %s  ·  %s" % [hh, m - m % 5, "AM" if h < 12 else "PM", g.weather.label()]
 	clock_lbl.label_settings.font_color = Color("b9c8ff") if g.dn.night > 0.5 else CREAM
 	kites_lbl.text = "Patang %d/%d" % [g.missions.kites_found.size(), g.missions.kite_pickups.size()]
 	(boost_lbl.get_parent() as Control).visible = g.chai_t > 0.0

@@ -16,6 +16,18 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
   - ACES tone mapping and glow
   - optional SDFGI global illumination on the Ultra setting
 - **Night:** window and sign lights, street lamps, bazaar string lights and headlights.
+- **GTA IV-style finish:**
+  - a warm, slightly desaturated colour grade (a 3D LUT)
+  - eye adaptation (auto exposure) and distant depth-of-field haze
+  - TAA, plus a vignette, film grain, edge fringing and speed blur
+- **Weather:** clear skies, dusty haze, monsoon rain and winter smog.
+  - Rain brings wet reflective roads, puddles, lightning and thunder.
+  - Smog thickens the volumetric fog.
+- **Lived-in streets:**
+  - about 1,500 decals: grime bands, stains, rain streaks, paan stains, torn Urdu posters, wall-chalking, cracks, potholes, oil spots, manholes and skid marks
+  - MultiMesh street clutter: plastic chairs, crates, gas cylinders, generators, water coolers, drums, bricks, handcarts, AC units, meters and rubbish
+  - rows of parked bikes
+- **Particles:** two-stroke exhaust smoke, tandoor and chai steam, crash sparks.
 - **The city:** generated once by the web version in `../ali` and exported to glTF (`assets/models`), with layout data in JSON (`assets/data/world.json`).
 - **People:** skinned glTF characters with procedural walk, run, sit, drive and talk poses.
 - **Gameplay:** traffic that drives on the left and honks, pedestrians who react, pigeons, kites and cheels in the sky.
@@ -36,6 +48,9 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
 | `scripts/npcs.gd` | Pedestrians, standing and sitting NPCs, pigeons |
 | `scripts/missions.gd`, `scripts/cricket.gd` | Missions, kites and the cricket mini-game |
 | `scripts/hud.gd` | All 2D interface |
+| `scripts/fx.gd` | Colour-grade LUT, camera attributes, screen post shader, particles |
+| `scripts/weather.gd` | Weather states, rain, wet materials, puddles, lightning |
+| `scripts/street_detail.gd` | Street clutter props and decal placement |
 | `scripts/audio.gd` | Music, ambience, engines and effects |
 | `shaders/` | Sky, water, leaves and marker shaders |
 | `tools/` | Script that re-exports the city, characters and vehicles from the web version |

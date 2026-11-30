@@ -9,6 +9,8 @@ uniform vec3 moon_dir = vec3(0.3, 0.6, -0.5);
 uniform float night = 0.0;
 uniform float cloud_time = 0.0;
 uniform float brightness = 1.0;
+uniform float cloud_cover = 0.0;
+uniform float storm = 0.0;
 
 float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -38,13 +40,15 @@ void sky() {
 	if (d.y > 0.0 && !AT_CUBEMAP_PASS) {
 		vec2 uv = d.xz / (d.y + 0.16) * 0.85 + vec2(cloud_time * 0.004, cloud_time * 0.0015);
 		float n = fbm(uv * 1.4); float n2 = fbm(uv * 3.1 + 4.0);
-		float cl = smoothstep(0.5, 0.78, n * 0.8 + n2 * 0.25) * smoothstep(0.02, 0.22, d.y);
+		float cl = smoothstep(0.5 - cloud_cover * 0.42, 0.78 - cloud_cover * 0.3, n * 0.8 + n2 * 0.25) * smoothstep(0.02, 0.22, d.y);
 		float lit = 0.7 + 0.45 * pow(sd, 3.0);
 		vec3 cc = mix(vec3(1.0, 0.985, 0.96) * lit, sun_color * 0.75 + horizon_color * 0.35, 0.3 + 0.4 * (1.0 - y));
 		cc *= 0.82 + 0.18 * n2;
 		cc = mix(cc, vec3(0.06, 0.07, 0.12), night * 0.9);
+		cc = mix(cc, vec3(0.32, 0.34, 0.38) * (1.0 - night * 0.8), storm * 0.8);
 		c = mix(c, cc, cl * 0.85);
 	}
+	c = mix(c, vec3(0.42, 0.45, 0.5) * (1.0 - night * 0.85), storm * 0.75);
 	if (d.y < 0.0) { c = horizon_color * 0.8; }
 	COLOR = c * brightness;
 }

@@ -29,6 +29,8 @@ var lamp_t := 0.0
 var glow_mats: Array = []      # unlit lamp heads, string lights
 var emis_mats: Array = []      # [material, max energy]
 var water_mats: Array = []
+var world_env: WorldEnvironment
+var named_mats: Array = []     # [material, kind] for weather wetness
 var quality := 2
 
 func build(root: Node3D, q: int) -> void:
@@ -64,6 +66,7 @@ func build(root: Node3D, q: int) -> void:
 	apply_quality(q)
 	var we := WorldEnvironment.new()
 	we.environment = env
+	world_env = we
 	root.add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
@@ -128,6 +131,10 @@ func register_city(node: Node) -> void:
 			if mat == null:
 				continue
 			var n := mat.resource_name
+			for kind in ["asphalt", "tiles", "plain", "brick", "sandstone", "marble", "dirt", "grass", "wood", "curb", "facade"]:
+				if n.begins_with(kind):
+					named_mats.append([mat, kind])
+					break
 			if n.begins_with("facade"):
 				mat.emission_enabled = true
 				emis_mats.append([mat, 2.6])

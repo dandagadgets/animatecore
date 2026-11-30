@@ -21,6 +21,9 @@ var scen := Scenery.new()
 var vehicles := Vehicles.new()
 var npcs := Npcs.new()
 var missions := Missions.new()
+var vfx := Fx.new()
+var weather := Weather.new()
+var detail := StreetDetail.new()
 var hud: Hud
 var audio: AudioMgr
 var cam: Camera3D
@@ -61,8 +64,17 @@ func _ready() -> void:
 	cam.far = 1500
 	cam.near = 0.15
 	add_child(cam)
+	vfx.build(self, dn, quality)
 	audio = AudioMgr.new()
 	add_child(audio)
+	weather.build(self, dn, audio, quality)
+	if args.has("weather"):
+		weather.set_state(args["weather"])
+		weather.rain = 1.0 if args["weather"] == "rain" else 0.0
+		weather.wet = weather.rain
+		weather.cloud = 1.0 if args["weather"] in ["rain", "smog"] else 0.0
+		weather.smog = 1.0 if args["weather"] == "smog" else 0.0
+	detail.build(self, W, weather, models_json)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -71,7 +83,14 @@ func _ready() -> void:
 		vehicles.add(p["type"], p["x"], p["z"], p["h"], randi() % 6 if p["type"] != "bike" else 0)
 	for v in vehicles.list:
 		vehicles.add_headlights(v)
+		vfx.exhaust(v)
 	vehicles.spawn_traffic(int(args.get("traffic", "24")))
+	for tc in vehicles.traffic:
+		vfx.exhaust(tc.v)
+	var dh: Dictionary = W.places["dhaba"]
+	vfx.steam(self, Vector3(dh["steam"][0], dh["steam"][1], dh["steam"][2]))
+	var td: Dictionary = W.places["tandoor"]
+	vfx.steam(self, Vector3(td["ox"], 1.3, td["oz"]), 10, 0.6)
 	npcs.setup(self, W, self, models_json)
 	npcs.spawn_peds(int(args.get("peds", "80")))
 	npcs.build_pigeons(W.data["pigeonSpots"])
@@ -170,8 +189,10 @@ func load_game() -> void:
 func set_quality(q: int) -> void:
 	quality = q
 	dn.apply_quality(q)
+	vfx.apply_quality(q)
+	weather.apply_quality(q)
 	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else (Viewport.MSAA_2X if q < 3 else Viewport.MSAA_4X)
+	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 or q == 2 else Viewport.MSAA_2X
 	vp.scaling_3d_scale = 0.75 if q == 0 else 1.0
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q <= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 
@@ -203,6 +224,8 @@ func boost_mult() -> float:
 func on_crash(impact: float) -> void:
 	audio.play("crash", 0.8)
 	shake = maxf(shake, minf(1.0, impact / 15.0))
+	if player.vehicle != null:
+		vfx.spark_at(Vector3(player.vehicle.x + sin(player.vehicle.heading) * 1.2, 0.6, player.vehicle.z + cos(player.vehicle.heading) * 1.2))
 	missions.on_crash()
 
 func push_player(x: float, z: float) -> void:
@@ -407,6 +430,9 @@ func _process(dt: float) -> void:
 	var fz: float = p.vehicle.z if p.vehicle != null else p.z
 	var focus := Vector3(-50, 0, 10) if mode == "title" else Vector3(fx, 0, fz)
 	dn.update(hour, focus, cam.global_position, time, dt)
+	var hour_dt := dt * 24.0 / 720.0 if (mode in ["play", "cricket", "cine"] and not paused and not args.has("freeze")) else 0.0
+	weather.update(dt, hour_dt, cam.global_position, dn.sun)
+	vfx.update(dt, p.vehicle.speed if p.vehicle != null else 0.0, weather.flash)
 	if mode in ["play", "cricket", "cine"]:
 		var c := mode == "play" and not hud.dialog_open
 		var pi = pick_interaction() if c else null
@@ -521,6 +547,15 @@ func _test_hooks() -> void:
 	if not args.has("test"):
 		return
 	test_frames += 1
+	if args["test"] == "decals" and test_frames == 3:
+		var walls := 0
+		for d in detail.decals:
+			if absf((d as Decal).transform.basis.y.y) < 0.5:
+				walls += 1
+				if walls <= 3:
+					print("TEST wall decal at ", (d as Decal).global_position, " y=", (d as Decal).transform.basis.y, " size=", (d as Decal).size, " tex=", (d as Decal).texture_albedo.resource_path)
+		print("TEST decals total=%d walls=%d props=%d" % [detail.decals.size(), walls, detail.props.size()])
+		get_tree().quit()
 	if args["test"] == "smoke" and test_frames == 30:
 		print("TEST smoke ok: peds=%d traffic=%d vehicles=%d money=%d mode=%s" % [npcs.peds.size(), vehicles.traffic.size(), vehicles.list.size(), money, mode])
 		get_tree().quit()

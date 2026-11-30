@@ -15,7 +15,7 @@ var sound_on := true
 const LOOPS := ["ali_theme", "ali_evening", "rickshaw_engine", "bike_engine", "bazaar_ambience"]
 
 func _ready() -> void:
-	for n in ["ali_theme", "ali_evening", "rickshaw_engine", "bike_engine", "bazaar_ambience", "horn_rickshaw", "horn_truck", "bat_hit", "kids_cheer", "glass_break", "coins", "kite_pickup", "crash", "pigeons", "mission_win"]:
+	for n in ["ali_theme", "ali_evening", "rickshaw_engine", "bike_engine", "bazaar_ambience", "horn_rickshaw", "horn_truck", "bat_hit", "kids_cheer", "glass_break", "coins", "kite_pickup", "crash", "pigeons", "mission_win", "thunder"]:
 		var s = load("res://assets/audio/%s.mp3" % n)
 		if s is AudioStreamMP3 and LOOPS.has(n):
 			(s as AudioStreamMP3).loop = true

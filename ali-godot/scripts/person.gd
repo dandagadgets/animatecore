@@ -3,6 +3,7 @@ extends RefCounted
 ## A rigged person (exported skinned mesh) with procedural walk / sit / drive / wave poses.
 
 static var scenes := {}
+static var tuned := {}
 const BONES := ["body", "hips", "legL", "shinL", "legR", "shinR", "torso", "armL", "foreL", "handL", "armR", "foreR", "handR", "head"]
 
 var root: Node3D
@@ -28,7 +29,20 @@ static func make(model_id: String, sc: float = 1.0) -> Person:
 	for i in p.skel.get_bone_count():
 		p.bi[p.skel.get_bone_name(i)] = i
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mi := m as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.layers = 2
+		if mi.mesh != null and not tuned.has(model_id):
+			for s in mi.mesh.get_surface_count():
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat != null:
+					mat.rim_enabled = true
+					mat.rim = 0.35
+					mat.rim_tint = 0.6
+					mat.subsurf_scatter_enabled = true
+					mat.subsurf_scatter_strength = 0.12
+					mat.roughness = 0.75
+	tuned[model_id] = true
 	p.phase = randf() * 6.0
 	return p
 

@@ -56,7 +56,16 @@ func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic:
 	var inst: Node3D = load("res://assets/models/vehicles/%s.glb" % nm).instantiate()
 	v.node.add_child(inst)
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mi := m as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.layers = 2
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+				if mat != null and mat.resource_name.begins_with("paint") and not mat.clearcoat_enabled:
+					mat.clearcoat_enabled = true
+					mat.clearcoat = 0.7
+					mat.clearcoat_roughness = 0.12
 	root.add_child(v.node)
 	v.x = x; v.z = z; v.heading = h
 	v.traffic = traffic
