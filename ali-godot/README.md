@@ -28,6 +28,7 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
   - MultiMesh street clutter: plastic chairs, crates, gas cylinders, generators, water coolers, drums, bricks, handcarts, AC units, meters and rubbish
   - rows of parked bikes
 - **Particles:** two-stroke exhaust smoke, tandoor and chai steam, crash sparks.
+- **Photo textures:** real photo-scanned PBR textures (colour, normal and roughness maps) from [Poly Haven](https://polyhaven.com) (CC0) in `assets/textures/photo/`, for asphalt, paving, brick, red sandstone, marble, wood, dirt, grass and plaster. `scripts/photo_mats.gd` applies them; pass `nophoto` to compare.
 - **The city:** generated once by the web version in `../ali` and exported to glTF (`assets/models`), with layout data in JSON (`assets/data/world.json`).
 - **People:** skinned glTF characters with procedural walk, run, sit, drive and talk poses.
 - **Gameplay:** traffic that drives on the left and honks, pedestrians who react, pigeons, kites and cheels in the sky.

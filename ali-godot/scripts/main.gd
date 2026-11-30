@@ -59,6 +59,8 @@ func _ready() -> void:
 	quality = int(args.get("q", "2"))
 	dn.build(self, quality)
 	scen.build(self, W, dn)
+	if not args.has("nophoto"):
+		PhotoMats.apply(dn.named_mats)
 	cam = Camera3D.new()
 	cam.fov = 62
 	cam.far = 1500
