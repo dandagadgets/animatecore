@@ -117,6 +117,8 @@ func _ready() -> void:
 		hour = float(args["hour"])
 	if args.has("drive"):
 		var best = missions.nearest_free(args["drive"])
+		if best == null:  # trucks only drive in traffic: park one here for the test shot
+			best = vehicles.add(args["drive"], player.x, player.z, cam_yaw)
 		if best != null:
 			best.x = player.x; best.z = player.z; best.heading = cam_yaw
 			vehicles.update_circles(best)
