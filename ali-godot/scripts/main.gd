@@ -501,6 +501,13 @@ func _update_camera(dt: float) -> void:
 	if mode == "cricket":
 		missions.cricket.camera(cam, dt)
 		return
+	if args.has("cam"):
+		var c := String(args["cam"]).split(",")
+		cam.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
+		cam.look_at(Vector3(float(c[3]), float(c[4]), float(c[5])), Vector3.UP)
+		if c.size() > 6:
+			cam.fov = float(c[6])
+		return
 	if mode == "cine":
 		cine_t += dt
 		var M: Dictionary = W.data["minarTop"]
