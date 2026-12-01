@@ -166,7 +166,6 @@ func _anim_mocap(dt: float, speed: float) -> void:
 	var clips: Dictionary = MOCAP["clips"]
 	var walk: Dictionary = clips["walk"]
 	var runc: Dictionary = clips["run"]
-	var idle: Dictionary = clips["idle"]
 	var leg := hip_h * scl  # hip height in metres
 	var v_walk: float = walk["stride"] * leg / walk["duration"]
 	var v_run: float = runc["stride"] * leg / runc["duration"]
@@ -180,7 +179,7 @@ func _anim_mocap(dt: float, speed: float) -> void:
 		mc_phase += dt * speed / maxf(0.3, stride)
 	else:
 		mc_phase += dt / lerpf(walk["duration"], runc["duration"], mc_w.y) * mc_w.x
-	mc_idle_phase += dt / idle["duration"]
+	mc_idle_phase += dt / 4.0  # one slow breath every four seconds
 	var W: Array = []
 	W.resize(mc_bones.size())
 	for j in mc_bones.size():
@@ -189,15 +188,28 @@ func _anim_mocap(dt: float, speed: float) -> void:
 		var q := _sample(walk, mc_phase, nm)
 		if mc_w.y > 0.001:
 			q = q.slerp(_sample(runc, mc_phase, nm), mc_w.y)
-		if mc_w.x < 0.999:
-			q = _sample(idle, mc_idle_phase, nm).slerp(q, mc_w.x)
 		var w: Quaternion = q * (e[3] as Quaternion)
+		if mc_w.x < 0.999:
+			# standing: relaxed, arms at the sides, with a slow breath and an occasional look around
+			var rest := Quaternion.IDENTITY
+			var tb := mc_idle_phase * TAU
+			if nm == "spine_02":
+				rest = U.qxyz(sin(tb) * 0.012, 0, 0)
+			elif nm == "head":
+				rest = U.qxyz(0.03, sin(tb * 0.37 + phase) * 0.22, 0)
+			elif nm == "upperarm_l":
+				rest = U.qxyz(sin(tb) * 0.01, 0, 0.04)
+			elif nm == "upperarm_r":
+				rest = U.qxyz(sin(tb) * 0.01, 0, -0.04)
+			elif nm == "lowerarm_l" or nm == "lowerarm_r":
+				rest = U.qxyz(-0.12, 0, 0)
+			w = rest.slerp(w, mc_w.x)
 		W[j] = w
 		var pw: Quaternion = W[e[2]] if e[2] >= 0 else Quaternion.IDENTITY
 		var i: int = e[1]
 		skel.set_bone_pose_rotation(i, ((vpar_inv[i] as Quaternion) * pw.inverse() * w * (vrest[i] as Quaternion)).normalized())
 	var y := lerpf(_sample_y(walk, mc_phase), _sample_y(runc, mc_phase), mc_w.y)
-	y = lerpf(_sample_y(idle, mc_idle_phase), y, mc_w.x)
+	y = lerpf(0.0, y, mc_w.x)
 	if hd_idx.has("body"):
 		var r: int = hd_idx["body"]
 		skel.set_bone_pose_rotation(r, ((vpar_inv[r] as Quaternion) * (vrest[r] as Quaternion)).normalized())

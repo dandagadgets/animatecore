@@ -164,9 +164,14 @@ def find_idle(name, secs=2.5):
     best = None
     for f in range(0, len(frames) - w, 20):
         sp = np.linalg.norm(hips[f + w][[0, 2]] - hips[f][[0, 2]]) + np.abs(np.diff(hips[f:f + w, 0])).sum() + np.abs(np.diff(hips[f:f + w, 2])).sum()
-        # both feet down and legs straight-ish: hips high
+        # both feet down and legs straight-ish: hips high; arms relaxed at the sides (hands well below the hips' top)
         h = hips[f:f + w, 1].mean()
-        score = sp - h * 0.5
+        hands = 0.0
+        for k in range(f, f + w, 15):
+            R, P = b.fk(k)
+            for hn in ("LeftHand", "RightHand"):
+                hands += max(0.0, P[I[hn]][1] - (P[I["Hips"]][1] - 0.25 * hip_h))
+        score = sp - h * 0.5 + hands * 2.0
         if best is None or score < best[0]:
             best = (score, f)
     return best[1], w

@@ -142,7 +142,7 @@ func register_city(node: Node) -> void:
 				# crisp 4x atlas with properly shaped Urdu (tools/sign_atlas.py), same layout as the exported one
 				var atlas: Texture2D = load("res://assets/textures/sign_atlas.png")
 				mat.albedo_texture = atlas
-				mat.cull_mode = BaseMaterial3D.CULL_BACK  # no mirrored lettering on the back of single-sided signs
+				mat.cull_mode = BaseMaterial3D.CULL_FRONT  # sign quads come in with reversed winding: this hides their mirrored backs
 				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				mat.emission_enabled = true
 				mat.emission_texture = atlas
