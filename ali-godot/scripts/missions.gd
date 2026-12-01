@@ -51,7 +51,7 @@ func setup(parent: Node3D, g) -> void:
 	N.add_static("darzi", 1.0, D["x"] - sin(D["face"]) * 1.4, D["z"] - cos(D["face"]) * 1.4, D["face"], "idle", [["Naya jora silwa lo, Eid aa rahi hai!", "Get a new outfit stitched, Eid is coming!"]])
 	N.add_static("chaiwala", 1.0, C["x"], C["z"] - 1.6, PI, "idle", [["Doodh patti, kadak!", "Milky tea, extra strong!"], ["Chai ho jaye?", "Fancy a chai?"]])
 	for s in W.data["dhabaSeats"]:
-		N.add_static("ped_%d" % (randi() % 36), 1.0, s[0], s[1] + 0.2, PI / 2 if randf() < 0.5 else -PI / 2, "sit", [["Siyasat ki baat na karo yaar.", "Let's not talk politics, man."], ["Chai thandi ho gayi!", "The chai went cold!"]])
+		N.add_static("ped_%d" % (randi() % Person.PED_COUNT), 1.0, s[0], s[1] + 0.2, PI / 2 if randf() < 0.5 else -PI / 2, "sit", [["Siyasat ki baat na karo yaar.", "Let's not talk politics, man."], ["Chai thandi ho gayi!", "The chai went cold!"]])
 	for k in defs:
 		var m := pillar(defs[k]["color"], 26.0, 1.3)
 		var at: Vector2 = defs[k]["at"]
@@ -208,7 +208,7 @@ func new_fare() -> void:
 	if not found:
 		var s0: Array = W.data["roadSegs"][0]
 		best = Vector2(s0[0], s0[1])
-	var pass_p := Person.make("ped_%d" % (randi() % 36))
+	var pass_p := Person.make("ped_%d" % (randi() % Person.PED_COUNT))
 	pass_p.root.position = Vector3(best.x, 0.12, best.y)
 	root.add_child(pass_p.root)
 	a["pass"] = pass_p; a["px"] = best.x; a["pz"] = best.y; a["stage"] = "pickup"

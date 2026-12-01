@@ -5,6 +5,7 @@ extends RefCounted
 static var scenes := {}
 static var tuned := {}
 static var use_hd := true
+const PED_COUNT := 60
 const BONES := ["body", "hips", "legL", "shinL", "legR", "shinR", "torso", "armL", "foreL", "handL", "armR", "foreR", "handR", "head", "footL", "footR"]
 ## Realistic (MakeHuman) people use a game-engine rig; the procedural poses are retargeted onto it.
 const HD_MAP := {"hips": "pelvis", "legL": "thigh_l", "shinL": "calf_l", "legR": "thigh_r", "shinR": "calf_r",
@@ -48,6 +49,8 @@ static func make(model_id: String, sc: float = 1.0) -> Person:
 	p.hd = use_hd and ResourceLoader.exists(hd_path)
 	if p.hd and sc < 0.8:
 		sc = 1.0  # realistic children are modelled at their real size
+	if not p.hd and not ResourceLoader.exists("res://assets/models/people/%s.glb" % model_id):
+		model_id = "ped_%d" % (model_id.hash() % 36)  # the old low-poly set only has 36 pedestrians
 	if not scenes.has(model_id + str(p.hd)):
 		scenes[model_id + str(p.hd)] = load(hd_path if p.hd else "res://assets/models/people/%s.glb" % model_id)
 	var inst: Node3D = scenes[model_id + str(p.hd)].instantiate()
@@ -383,7 +386,47 @@ func _apply(body_y: float, body_rx: float) -> void:
 		skel.set_bone_pose_rotation(bi["body"], U.qxyz(body_rx, 0, 0))
 
 ## pose: walk | idle | sit | drive | wave | talk | jump | fall
+var punch_t := 0.0
+var punch_side := 1.0
+const PUNCH_LEN := 0.42
+
+## Throw a jab (alternates hands). The arm is driven by IK on top of whatever the body is doing.
+func punch() -> void:
+	punch_t = PUNCH_LEN
+	punch_side = -punch_side
+
 func anim(dt: float, speed: float, pose: String, t: float) -> void:
+	_anim_body(dt, speed, pose, t)
+	if punch_t > 0.0:
+		punch_t = maxf(0.0, punch_t - dt)
+		_punch_overlay()
+
+func _punch_overlay() -> void:
+	var k := 1.0 - punch_t / PUNCH_LEN           # 0 -> 1 over the punch
+	var ext := sin(clampf(k / 0.45, 0.0, 1.0) * PI * 0.5) if k < 0.45 else 1.0 - (k - 0.45) / 0.55
+	ext = clampf(ext, 0.0, 1.0)
+	var sd := "r" if punch_side > 0.0 else "l"
+	if hd:
+		var t := root.global_transform
+		var fwd := t.basis.z.normalized()
+		var side := t.basis.x.normalized() * (-1.0 if sd == "r" else 1.0)
+		var chest := t.origin + Vector3(0, 1.32 * scl, 0) + side * 0.12
+		var guard := chest + fwd * 0.22 + side * 0.08 - Vector3(0, 0.12, 0)
+		var hitp := chest + fwd * 0.62 + side * 0.02
+		var tgt := guard.lerp(hitp, ext)
+		_ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, tgt, tgt + side * 0.5 - Vector3(0, 0.4, 0) - fwd * 0.2)
+		# the other hand comes up to guard the face
+		var os := "l" if sd == "r" else "r"
+		var g2 := chest - side * 0.24 + fwd * 0.25 + Vector3(0, 0.12, 0)
+		_ik("upperarm_" + os, "lowerarm_" + os, "hand_" + os, g2, g2 - side * 0.5 - Vector3(0, 0.4, 0))
+	else:
+		var r := rot.duplicate()
+		r["armR" if sd == "r" else "armL"] = Vector3(-1.5 * ext - 0.4, 0, 0)
+		r["foreR" if sd == "r" else "foreL"] = Vector3(-0.3 * (1.0 - ext), 0, 0)
+		rot = r
+		_apply(0.0, 0.0)
+
+func _anim_body(dt: float, speed: float, pose: String, t: float) -> void:
 	if hd and not mc_bones.is_empty():
 		if pose == "walk" or pose == "idle":
 			_anim_mocap(dt, speed)

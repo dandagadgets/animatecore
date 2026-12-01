@@ -26,6 +26,7 @@ var vfx := Fx.new()
 var weather := Weather.new()
 var detail := StreetDetail.new()
 var facades := FacadeDetail.new()
+var shops := Shops.new()
 var hud: Hud
 var audio: AudioMgr
 var cam: Camera3D
@@ -87,6 +88,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup(self)
 	vehicles.setup(self, W, self, models_json)
+	shops.setup(self, self)
 	for p in W.data["parked"]:
 		vehicles.add(p["type"], p["x"], p["z"], p["h"], randi() % 6 if p["type"] != "bike" else 0)
 	for v in vehicles.list:
@@ -100,7 +102,7 @@ func _ready() -> void:
 	var td: Dictionary = W.places["tandoor"]
 	vfx.steam(self, Vector3(td["ox"], 1.3, td["oz"]), 10, 0.6)
 	npcs.setup(self, W, self, models_json)
-	npcs.spawn_peds(int(args.get("peds", "80")))
+	npcs.spawn_peds(int(args.get("peds", "130")))
 	npcs.build_pigeons(W.data["pigeonSpots"])
 	make_ali()
 	missions.setup(self, self)
@@ -134,7 +136,7 @@ func _ready() -> void:
 		hud.show_credits()
 
 func _setup_input() -> void:
-	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P]}
+	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "punch": [KEY_Q]}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a, 0.2)
@@ -154,7 +156,7 @@ func _setup_input() -> void:
 		t.axis = JOY_AXIS_TRIGGER_RIGHT if a == "accel" else JOY_AXIS_TRIGGER_LEFT
 		t.axis_value = 1.0
 		InputMap.action_add_event(a, t)
-	var buttons := {"jump": JOY_BUTTON_A, "act": JOY_BUTTON_X, "horn": JOY_BUTTON_Y, "run": JOY_BUTTON_B, "map": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
+	var buttons := {"jump": JOY_BUTTON_A, "act": JOY_BUTTON_X, "horn": JOY_BUTTON_Y, "run": JOY_BUTTON_B, "map": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START, "punch": JOY_BUTTON_RIGHT_SHOULDER}
 	for a in buttons:
 		var b := InputEventJoypadButton.new()
 		b.button_index = buttons[a]
@@ -182,12 +184,12 @@ func place_at_home() -> void:
 	cam_yaw = player.heading
 
 func new_game() -> void:
-	money = 500; hour = 9.0; missions.done = {}; missions.apply_kites([]); kameez_i = 0
+	money = 500; hour = 9.0; missions.done = {}; missions.apply_kites([]); kameez_i = 0; shops.load_state([])
 	make_ali(); place_at_home(); hud.money(money, 0); save()
 
 func save_state() -> Dictionary:
 	var v = player.vehicle
-	return {"v": 1, "money": money, "hour": hour, "done": missions.done, "kites": missions.kites_found, "kameez": kameez_i, "x": v.x if v != null else player.x, "z": v.z if v != null else player.z}
+	return {"v": 1, "money": money, "hour": hour, "done": missions.done, "kites": missions.kites_found, "kameez": kameez_i, "owned": shops.save_state(), "x": v.x if v != null else player.x, "z": v.z if v != null else player.z}
 
 func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -203,6 +205,7 @@ func load_game() -> void:
 		return
 	money = int(d.get("money", 500)); hour = float(d.get("hour", 9.0)); missions.done = d.get("done", {})
 	missions.apply_kites(d.get("kites", [])); kameez_i = int(d.get("kameez", 0))
+	shops.load_state(d.get("owned", []))
 	make_ali()
 	var fs := W.free_spot(float(d.get("x", player.x)), float(d.get("z", player.z)), 0.5)
 	player.x = fs.x; player.z = fs.y
@@ -232,7 +235,7 @@ func title_play(fresh: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not missions.done.get("naan", false):
 		missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jao", "Ammi is calling you, go home")
-	hud.toast("Lahore mein khush aamdeed!", "WASD chalo · Shift bhaago · E baat karo / gaari · M naqsha", Color("ffcc00"), 5.0)
+	hud.toast("Lahore mein khush aamdeed!", "WASD chalo · Shift bhaago · E baat karo / gaari · Q mukka · M naqsha", Color("ffcc00"), 5.0)
 
 func add_money(n: int) -> void:
 	money = maxi(0, money + n)
@@ -291,6 +294,7 @@ func exit_vehicle(force: bool = false) -> void:
 # ---------- interactions ----------
 func interactions() -> Array:
 	var out: Array = missions.interactions()
+	out.append_array(shops.interactions())
 	var P := W.places
 	var dh: Dictionary = P["dhaba"]
 	out.append({"x": dh["x"], "z": dh["z"], "r": 3.0, "label": "Chai piyo (Rs 30)", "act": buy.bind(30, "chai"), "veh": false})
@@ -356,6 +360,18 @@ func action() -> void:
 	if c != null:
 		(c["act"] as Callable).call()
 
+var punch_cool := 0.0
+
+func throw_punch() -> void:
+	if mode != "play" or player.vehicle != null or hud.dialog_open or hud.menu_open or Time.get_ticks_msec() / 1000.0 < punch_cool:
+		return
+	punch_cool = Time.get_ticks_msec() / 1000.0 + 0.45
+	player.model.punch()
+	get_tree().create_timer(0.16).timeout.connect(func():
+		var n: int = npcs.punch_hit(player.x, player.z, player.heading)
+		if n > 0:
+			audio.play("bat_hit", 0.45, 0.7))
+
 func horn() -> void:
 	if player.vehicle != null:
 		audio.horn(player.vehicle.def["horn"])
@@ -364,6 +380,11 @@ func horn() -> void:
 
 # ---------- input ----------
 func _unhandled_input(e: InputEvent) -> void:
+	if hud.menu_open and e is InputEventKey and e.pressed and not e.echo:
+		var k: int = (e as InputEventKey).physical_keycode
+		if k >= KEY_1 and k <= KEY_9:
+			hud.menu_pick(k - KEY_1)
+			return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and mode in ["play", "cricket"]:
 		cam_yaw -= e.relative.x * 0.0035
 		cam_pitch = clampf(cam_pitch + e.relative.y * 0.0028, 0.05, 1.15)
@@ -373,6 +394,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			missions.cricket.swing()
 		elif mode == "play" and not hud.pause_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not args.has("nocapture"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif mode == "play" and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			throw_punch()
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cam_dist = clampf(cam_dist - 0.4, 3.0, 12.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -383,6 +406,10 @@ func _poll_actions() -> void:
 		if Input.is_action_just_pressed("act") or Input.is_action_just_pressed("jump"):
 			title_play(false)
 		return
+	if hud.menu_open:
+		if Input.is_action_just_pressed("pause") or Input.is_action_just_pressed("act"):
+			hud.close_menu()
+		return
 	if Input.is_action_just_pressed("pause"):
 		if hud.bigmap.visible:
 			hud.toggle_map()
@@ -392,6 +419,8 @@ func _poll_actions() -> void:
 		return
 	if Input.is_action_just_pressed("map"):
 		hud.toggle_map()
+	if Input.is_action_just_pressed("punch"):
+		throw_punch()
 	if Input.is_action_just_pressed("act"):
 		action()
 	if Input.is_action_just_pressed("jump"):
@@ -409,7 +438,7 @@ func _poll_actions() -> void:
 func _sync_mouse() -> void:
 	if args.has("nocapture") or not get_window().has_focus():
 		return
-	var menu: bool = mode == "title" or hud.pause_open or hud.title.visible or hud.bigmap.visible or hud.dialog_open or hud.credits_ui.visible
+	var menu: bool = mode == "title" or hud.pause_open or hud.title.visible or hud.bigmap.visible or hud.dialog_open or hud.credits_ui.visible or hud.menu_open
 	var want := Input.MOUSE_MODE_VISIBLE if menu or mode == "cine" else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
@@ -424,7 +453,7 @@ func _process(dt: float) -> void:
 		if mode in ["play", "cricket", "cine"] and not args.has("freeze"):
 			hour = fmod(hour + dt * 24.0 / DAY_SECONDS, 24.0)
 	var p := player
-	if mode == "play" and not hud.dialog_open and not paused:
+	if mode == "play" and not hud.dialog_open and not hud.menu_open and not paused:
 		if p.vehicle != null:
 			var v = p.vehicle
 			var mv := Input.get_vector("left", "right", "back", "fwd")
@@ -613,6 +642,8 @@ func _test_hooks() -> void:
 		_run_mission_test()
 	if args["test"] == "drive" and test_frames == 5:
 		_run_drive_test()
+	if args["test"] == "shops" and test_frames == 5:
+		_run_shop_test()
 		get_tree().quit()
 
 func _sim(n: int) -> void:
@@ -716,5 +747,33 @@ func _run_drive_test() -> void:
 		print("TEST drive %s: 0-50km/h %.1fs, top %.0f km/h, 1s full-lock turn %.0f deg, handbrake slide %.1f m/s, stop %.1fs" % [t, t60, top * 3.6, turn, max_slip, stop_t])
 		v.node.queue_free()
 		vehicles.list.erase(v)
+	get_tree().quit()
+
+## Shop check: buy a car, upgrade and respray it at the garage, then save and load it back.
+func _run_shop_test() -> void:
+	money = 20000
+	shops.open_showroom()
+	print("TEST showroom items: ", hud.menu_items.size(), " open=", hud.menu_open)
+	shops.buy("mini_17", 6000)
+	var v = null
+	for c in vehicles.list:
+		if c.has_meta("owned"):
+			v = c
+	print("TEST bought: ", v != null, " money=", money, " owned=", shops.owned.size())
+	var max0: float = v.def["max"]
+	enter_vehicle(v)
+	shops.open_garage()
+	print("TEST garage items: ", hud.menu_items.size())
+	shops.upgrade(v, "engine"); shops.upgrade(v, "engine"); shops.upgrade(v, "tyres")
+	shops.paint(v, "b71c1c")
+	print("TEST upgraded: max %.1f -> %.1f grip %.2f money=%d color=%s" % [max0, v.def["max"], v.def["grip_mult"], money, shops.owned[0]["color"]])
+	save()
+	var d = U.load_json(SAVE_PATH)
+	shops.load_state(d["owned"])
+	var v2 = null
+	for c in vehicles.list:
+		if c.has_meta("owned"):
+			v2 = c
+	print("TEST reloaded: ", v2 != null, " engine=", v2.get_meta("owned")["upg"]["engine"], " max=%.1f" % v2.def["max"])
 	get_tree().quit()
 

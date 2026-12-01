@@ -158,6 +158,19 @@ func _contact_shadow(v: Vehicle) -> void:
 		d.cull_mask = 1
 		v.node.add_child(d)
 
+## Respray one vehicle (its own copy of the paint material, other cars of the same model keep theirs).
+func repaint(v: Vehicle, col: Color) -> void:
+	for m in v.node.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat != null and mat.resource_name.begins_with("paint"):
+				var mine := mat.duplicate() as StandardMaterial3D
+				mine.albedo_color = col
+				mi.set_surface_override_material(s, mine)
+
 var tuned := {}
 ## Paint gets clear coat, glass is see-through, lamps light up at night, painted art shows from both sides.
 func _tune_mat(mat: StandardMaterial3D) -> void:
@@ -266,7 +279,7 @@ func drive(v: Vehicle, inp: Dictionary, dt: float) -> void:
 	fx = sin(v.heading); fz = cos(v.heading)
 	fwd = Vector2(fx, fz); right = Vector2(fz, -fx)
 	# tyres pull the velocity towards where the vehicle points; the handbrake lets the back step out
-	var grip: float = GRIP.get(v.type, 7.0) * (0.3 if hand and absf(spd) > 6.0 else 1.0)
+	var grip: float = GRIP.get(v.type, 7.0) * float(D.get("grip_mult", 1.0)) * (0.3 if hand and absf(spd) > 6.0 else 1.0)
 	side = U.damp(side, 0.0, grip, dt)
 	v.vel = fwd * spd + right * side
 	v.slip = side
@@ -355,7 +368,7 @@ func spawn_traffic(n: int) -> void:
 		tc.honk = randf_range(2.0, 8.0)
 		var v := add(type, 0, 0, 0, i, true)
 		add_headlights(v)
-		var driver := Person.make("ped_%d" % (i % 36))
+		var driver := Person.make("ped_%d" % (i % Person.PED_COUNT))
 		driver.anim(0.0, 0.0, "drive", 0.0)
 		driver.root.position = v.def["seat"]
 		v.node.add_child(driver.root)

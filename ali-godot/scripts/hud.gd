@@ -96,6 +96,7 @@ func setup(g) -> void:
 	_build_pause(root)
 	_build_bigmap(root)
 	_build_credits(root)
+	_build_menu(root)
 
 # ---------- style helpers ----------
 ## Anchor a control at (ax, ay) of the screen (0, 0.5 or 1 on each axis) with an offset; it grows away from the edge.
@@ -418,7 +419,7 @@ func _build_title(root: Control) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)
-	for row in [["WASD", "chalo · move"], ["Mouse", "dekho · look"], ["Shift", "bhaago · run"], ["E", "baat, gaari · talk, drive"], ["Space", "jump · brake · shot"], ["H", "horn"], ["M", "naqsha · map"], ["Esc", "ruko · pause"]]:
+	for row in [["WASD", "chalo · move"], ["Mouse", "dekho · look"], ["Shift", "bhaago · run"], ["E", "baat, gaari · talk, drive"], ["Space", "jump · brake · shot"], ["Q / Click", "mukka · punch"], ["H", "horn"], ["M", "naqsha · map"], ["Esc", "ruko · pause"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		var kp := panel(box(CREAM, Color(0, 0, 0, 0), 6, 0, 2))
@@ -547,6 +548,79 @@ func _build_credits(root: Control) -> void:
 	credits_ui.add_child(card)
 	credits_ui.visible = false
 	root.add_child(credits_ui)
+
+# ---------- shop menu (showroom / garage) ----------
+var menu_ui: Control
+var menu_title: Label
+var menu_sub: Label
+var menu_list: VBoxContainer
+var menu_open := false
+var menu_items: Array = []
+
+func _build_menu(root: Control) -> void:
+	menu_ui = Control.new()
+	menu_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card := panel(box(Color(GREEN, 0.95), YELLOW, 18, 3, 16))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.custom_minimum_size = Vector2(560, 0)
+	anchor(card, 0.0, 0.5, 40, -260)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	card.add_child(col)
+	menu_title = label("", 34, YELLOW, f_xbold)
+	col.add_child(menu_title)
+	menu_sub = label("", 17, CREAM, f_med)
+	col.add_child(menu_sub)
+	menu_list = VBoxContainer.new()
+	menu_list.add_theme_constant_override("separation", 6)
+	col.add_child(menu_list)
+	var foot := label("1-9 chuno · pick     Esc band karo · close", 15, Color(CREAM, 0.75), f_med)
+	col.add_child(foot)
+	menu_ui.add_child(card)
+	menu_ui.visible = false
+	root.add_child(menu_ui)
+
+## items: [{label, price (int, -1 = no price), act (Callable), enabled (bool)}]
+func show_menu(t: String, sub: String, items: Array) -> void:
+	menu_title.text = t
+	menu_sub.text = sub
+	menu_items = items
+	for c in menu_list.get_children():
+		c.queue_free()
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var txt: String = "%d   %s" % [i + 1, it["label"]]
+		if int(it.get("price", -1)) >= 0:
+			txt += "   ·   Rs %s" % _fmt(int(it["price"]))
+		var b := button(txt, false)
+		b.custom_minimum_size = Vector2(520, 44)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = not bool(it.get("enabled", true))
+		b.pressed.connect(menu_pick.bind(i))
+		menu_list.add_child(b)
+	menu_ui.visible = true
+	menu_open = true
+
+func menu_pick(i: int) -> void:
+	if not menu_open or i < 0 or i >= menu_items.size():
+		return
+	var it: Dictionary = menu_items[i]
+	if not bool(it.get("enabled", true)):
+		return
+	(it["act"] as Callable).call()
+
+func close_menu() -> void:
+	menu_ui.visible = false
+	menu_open = false
+
+static func _fmt(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
 
 func show_credits() -> void:
 	credits_ui.visible = true

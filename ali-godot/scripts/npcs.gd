@@ -206,6 +206,30 @@ func _knock(q: Ped, veh) -> void:
 	game.hud.say(_anchor(q), l[0], l[1], 3.0)
 	q.cool = 25.0
 
+const PUNCHED := [["Oye! Maarta kyun hai?!", "Hey! Why are you hitting me?!"], ["Pagal ho gaya hai kya?!", "Have you lost it?!"],
+	["Main tumhari Ammi ko bataunga!", "I'm telling your mum!"], ["Tameez seekho, larke!", "Learn some manners, boy!"]]
+
+## Ali's punch: knock back any pedestrian just in front of him. Returns how many were hit.
+func punch_hit(x: float, z: float, heading: float) -> int:
+	var fx := sin(heading)
+	var fz := cos(heading)
+	var n := 0
+	for q in peds:
+		if q.state != "walk" and q.state != "return":
+			continue
+		var dx: float = q.x - x
+		var dz: float = q.z - z
+		var d := sqrt(dx * dx + dz * dz)
+		if d < 1.35 and d > 0.01 and (dx * fx + dz * fz) / d > 0.45:
+			q.state = "fly"
+			q.vel = Vector3(fx * 3.2, 2.6, fz * 3.2)
+			q.spin = 0.0
+			var l: Array = U.pick(PUNCHED)
+			game.hud.say(_anchor(q), l[0], l[1], 2.6)
+			q.cool = 20.0
+			n += 1
+	return n
+
 # ---------------- standing / sitting NPCs ----------------
 func add_static(model_id: String, sc: float, x: float, z: float, heading: float, pose: String = "idle", lines: Array = []) -> Static:
 	var s := Static.new()

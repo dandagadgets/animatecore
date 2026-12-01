@@ -67,7 +67,7 @@ person("darzi", old=True, kameez='#2e3b4e', stache=True)
 person("chaiwala", kameez='#c9c9c9', vest='#5d4037', stache=True)
 meta = json.load(open(os.path.join(os.path.dirname(__file__), "..", "assets", "data", "models.json")))
 pm = {p["name"]: p for p in meta["people"]}
-for i in range(36):
+for i in range(60):
     m = pm["ped_%d" % i]
     f, kid, old = m["female"], m["kid"], m["old"]
     kw = {}
