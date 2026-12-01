@@ -22,6 +22,7 @@ var scen := Scenery.new()
 var vehicles := Vehicles.new()
 var npcs := Npcs.new()
 var missions := Missions.new()
+var jobs := Jobs.new()
 var vfx := Fx.new()
 var weather := Weather.new()
 var detail := StreetDetail.new()
@@ -110,6 +111,7 @@ func _ready() -> void:
 	make_ali()
 	missions.setup(self, self)
 	interiors.setup(self, self)
+	jobs.setup(self, self)
 	load_game()
 	set_quality(quality)
 	mode = "title"
@@ -145,6 +147,20 @@ func _ready() -> void:
 		hud.show_credits()
 	if args.has("pausemenu"):
 		hud.toggle_pause()
+	if args.has("job"):   # test hook: start a job straight away (job=savari|naan|chai), atdrop: stand by its first drop
+		jobs.call("_start_" + String(args["job"]))
+		hud.toast_q.clear()
+		if args.has("atdrop") and jobs.drops.size() > 0:
+			var dr: Dictionary = jobs.drops[0]
+			var h: float = dr["heading"]
+			var fs := W.free_spot(dr["x"] + sin(h) * 9.0, dr["z"] + cos(h) * 9.0, 0.6)
+			var ph: float = atan2(dr["x"] - fs.x, dr["z"] - fs.y)
+			player.x = fs.x; player.z = fs.y; player.heading = ph; cam_yaw = ph
+			if player.vehicle != null:
+				player.vehicle.x = fs.x; player.vehicle.z = fs.y; player.vehicle.heading = ph
+				vehicles.update_circles(player.vehicle)
+	if args.has("bigmap"):
+		hud.toggle_map()
 
 func _setup_input() -> void:
 	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "punch": [KEY_Q]}
@@ -196,11 +212,12 @@ func place_at_home() -> void:
 
 func new_game() -> void:
 	money = 500; hour = 9.0; missions.done = {}; missions.apply_kites([]); kameez_i = 0; shops.load_state([])
+	jobs.cancel(); jobs.load_state({})
 	make_ali(); place_at_home(); hud.money(money, 0); save()
 
 func save_state() -> Dictionary:
 	var v = player.vehicle
-	return {"v": 1, "money": money, "hour": hour, "done": missions.done, "kites": missions.kites_found, "kameez": kameez_i, "owned": shops.save_state(), "x": v.x if v != null else player.x, "z": v.z if v != null else player.z}
+	return {"v": 1, "money": money, "hour": hour, "done": missions.done, "kites": missions.kites_found, "kameez": kameez_i, "owned": shops.save_state(), "jobs": jobs.stats, "x": v.x if v != null else player.x, "z": v.z if v != null else player.z}
 
 func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -217,6 +234,7 @@ func load_game() -> void:
 	money = int(d.get("money", 500)); hour = float(d.get("hour", 9.0)); missions.done = d.get("done", {})
 	missions.apply_kites(d.get("kites", [])); kameez_i = int(d.get("kameez", 0))
 	shops.load_state(d.get("owned", []))
+	jobs.load_state(d.get("jobs", {}))
 	make_ali()
 	var fs := W.free_spot(float(d.get("x", player.x)), float(d.get("z", player.z)), 0.5)
 	player.x = fs.x; player.z = fs.y
@@ -253,7 +271,8 @@ func title_play(fresh: bool) -> void:
 	if not missions.done.get("naan", false):
 		if Missions.ENABLED:
 			missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jaein", "Ammi is calling you, go home")
-	hud.toast("Lahore mein khush aamdeed!", "WASD: Chalo · Shift: Bhaago · E: Baat / Gaari · Q: Mukka · M: Naqsha", Color("ffcc00"), 5.0)
+	if not args.has("job"):
+		hud.toast("Lahore mein khush aamdeed!", "WASD: Chalo · Shift: Bhaago · E: Baat / Gaari · Q: Mukka · M: Naqsha", Color("ffcc00"), 5.0)
 
 func add_money(n: int) -> void:
 	money = maxi(0, money + n)
@@ -270,6 +289,7 @@ func on_crash(impact: float) -> void:
 	if player.vehicle != null:
 		vfx.spark_at(Vector3(player.vehicle.x + sin(player.vehicle.heading) * 1.2, 0.6, player.vehicle.z + cos(player.vehicle.heading) * 1.2))
 	missions.on_crash()
+	jobs.on_crash()
 
 func push_player(x: float, z: float) -> void:
 	player.x = x; player.z = z
@@ -311,7 +331,8 @@ func exit_vehicle(force: bool = false) -> void:
 
 # ---------- interactions ----------
 func interactions() -> Array:
-	var out: Array = missions.interactions()
+	var out: Array = missions.interactions() if jobs.active == null else []
+	out.append_array(jobs.interactions())
 	out.append_array(shops.interactions())
 	out.append_array(interiors.interactions())
 	var P := W.places
@@ -507,6 +528,7 @@ func _process(dt: float) -> void:
 		scen.update(time)
 		interiors.update(dt)
 		missions.update(dt, time)
+		jobs.update(dt, time)
 	if mode == "cricket":
 		p.model.root.position = Vector3(p.x, 0.06, p.z)
 		p.model.root.rotation.y = p.heading
@@ -668,6 +690,8 @@ func _test_hooks() -> void:
 	if args["test"] == "smoke" and test_frames == 30:
 		print("TEST smoke ok: peds=%d traffic=%d vehicles=%d money=%d mode=%s" % [npcs.peds.size(), vehicles.traffic.size(), vehicles.list.size(), money, mode])
 		get_tree().quit()
+	if args["test"] == "jobs" and test_frames == 5:
+		_run_jobs_test()
 	if args["test"] == "missions" and test_frames == 5:
 		_run_mission_test()
 	if args["test"] == "drive" and test_frames == 5:
@@ -774,6 +798,79 @@ func _run_mission_test() -> void:
 	out.append("kites found: %d money=%d" % [missions.kites_found.size(), money])
 	for l in out:
 		print("TEST ", l)
+
+## Repeatable jobs: three rickshaw fares and a quit, two naan rounds (one on time, one gone cold), chai on foot and a spill.
+func _run_jobs_test() -> void:
+	var out: Array = []
+	if mode == "title":
+		title_play(true)
+	var J: Jobs = jobs
+	# rickshaw savari
+	var sp: Vector2 = J.spots["savari"]
+	player.x = sp.x; player.z = sp.y; _sim(2)
+	var pi = pick_interaction()
+	out.append("prompt at stand: %s" % (pi["label"] if pi != null else "none"))
+	action(); _close_dialog(); _sim(2)
+	out.append("savari stage: %s" % J.active["stage"])
+	var rk = missions.nearest_free("rickshaw")
+	enter_vehicle(rk); _sim(3)
+	for f in 3:
+		var a: Dictionary = J.active
+		rk.x = a["px"] + 2.0; rk.z = a["pz"]; rk.speed = 0.0; rk.vel = Vector2.ZERO; _sim(3)
+		var d: Array = a["dest"]
+		rk.x = d[1]; rk.z = d[2]; rk.speed = 0.0; rk.vel = Vector2.ZERO; _sim(3)
+		out.append("fare %d: stage=%s money=%d streak=%d" % [f + 1, J.active["stage"], money, J.stats["savari"]["streak"]])
+		_sim(90)
+	exit_vehicle(true)
+	for i in 800:
+		_process(0.02)
+		if J.active == null:
+			break
+	out.append("savari quit: active=%s stats=%s" % [J.active != null, J.stats["savari"]])
+	# naan delivery: an on-time round, then a round that goes cold
+	for round in 2:
+		var ns: Vector2 = J.spots["naan"]
+		if player.vehicle == null:
+			player.x = ns.x; player.z = ns.y
+		else:
+			player.vehicle.x = ns.x; player.vehicle.z = ns.y; player.vehicle.speed = 0.0
+		_sim(2)
+		pi = pick_interaction()
+		out.append("prompt at tandoor: %s" % (pi["label"] if pi != null else "none"))
+		action(); _close_dialog(); _sim(2)
+		out.append("naan round %d: drops=%d timer=%.0f" % [round + 1, J.drops.size(), J.active["timer"]])
+		if player.vehicle == null:
+			var bk = missions.nearest_free("bike")
+			out.append("bike near tandoor: %.1f m" % U.dist(bk.x, bk.z, ns.x, ns.y))
+			enter_vehicle(bk); _sim(2)
+		if round == 1:
+			J.active["timer"] = 0.01; _sim(3)
+		else:
+			for dr in J.drops.duplicate():
+				player.vehicle.x = dr["x"] + 3.0; player.vehicle.z = dr["z"]; player.vehicle.speed = 0.0; player.vehicle.vel = Vector2.ZERO
+				_sim(3)
+		out.append("naan after round %d: active=%s money=%d stats=%s" % [round + 1, J.active != null, money, J.stats["naan"]])
+	exit_vehicle(true); _sim(2)
+	# chai tray on foot, then a spilled tray
+	for round in 2:
+		var cs: Vector2 = J.spots["chai"]
+		player.x = cs.x; player.z = cs.y; _sim(2)
+		pi = pick_interaction()
+		out.append("prompt at dhaba: %s" % (pi["label"] if pi != null else "none"))
+		action(); _close_dialog(); _sim(2)
+		out.append("chai round %d: cups=%d timer=%.0f" % [round + 1, J.drops.size(), J.active["timer"]])
+		if round == 1:
+			J.active["tray"] = 0.01; player.vx = 6.0; _sim(1)
+		else:
+			for dr in J.drops.duplicate():
+				player.x = dr["x"] + 1.0; player.z = dr["z"]; _sim(3)
+		out.append("chai after round %d: active=%s money=%d stats=%s" % [round + 1, J.active != null, money, J.stats["chai"]])
+	save()
+	var sv = U.load_json(SAVE_PATH)
+	out.append("saved jobs: %s" % (sv["jobs"] if sv != null else "none"))
+	for l in out:
+		print("TEST ", l)
+	get_tree().quit()
 
 ## Driving check: launch, top speed, cornering, a handbrake slide and a wall hit for every vehicle type.
 func _run_drive_test() -> void:

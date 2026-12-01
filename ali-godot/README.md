@@ -32,7 +32,12 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
 - **The city:** generated once by the web version in `../ali` and exported to glTF (`assets/models`), with layout data in JSON (`assets/data/world.json`).
 - **People:** skinned glTF characters with procedural walk, run, sit, drive and talk poses.
 - **Gameplay:** traffic that drives on the left and honks, pedestrians who react, pigeons, kites and cheels in the sky.
-- **Missions:** Garam Naan, Rickshaw Wala, Gali Cricket and the 15 lost kites, plus chai, the darzi and the Minar-e-Pakistan view.
+- **Jobs (repeatable):** press E at a job's marker to start; do it as often as you like.
+  - *Rickshaw Savari* (rickshaw stand, R): pick up passengers and drive them to landmarks. Arriving on time earns a tip, and fares in a row earn a streak bonus. The shift goes on until you leave the rickshaw for 12 seconds.
+  - *Naan Delivery* (Anarkali tandoor, N): Rafiq's bike waits outside. Deliver 2 to 4 orders to doors around the city before the naan go cold. Every round delivered in full adds an order and raises the pay.
+  - *Chai Tray* (dhaba, Ch): carry 1 to 3 cups of chai on foot to nearby doors. Running and jumping spill the tray, and getting in a vehicle spills all of it. A full tray earns a bigger tip.
+  - Each job's totals, current streak and best are saved.
+- **Missions:** Garam Naan, Rickshaw Wala and Gali Cricket are switched off (`Missions.ENABLED = false`). The 15 lost kites, chai, the darzi and the Minar-e-Pakistan view are still there.
 - **Interface:** HUD, round minimap, big map, dialogue with Roman Urdu and English, speech bubbles, a title screen and a pause menu with graphics quality (Low, Medium, High or Ultra), music and sound settings.
 - **Controls:** keyboard and mouse, plus gamepad.
 - **Saving:** the game saves automatically to `user://ali_save.json`.
@@ -48,6 +53,7 @@ Download the Windows build. Unzip it and run `Ali.exe`, keeping `Ali.pck` next t
 | `scripts/vehicles.gd` | Vehicle models, driving physics, traffic AI |
 | `scripts/npcs.gd` | Pedestrians, standing and sitting NPCs, pigeons |
 | `scripts/missions.gd`, `scripts/cricket.gd` | Missions, kites and the cricket mini-game |
+| `scripts/jobs.gd` | Repeatable jobs: rickshaw fares, naan delivery, chai tray |
 | `scripts/hud.gd` | All 2D interface |
 | `scripts/fx.gd` | Colour-grade LUT, camera attributes, screen post shader, particles |
 | `scripts/weather.gd` | Weather states, rain, wet materials, puddles, lightning |
@@ -108,6 +114,12 @@ Plays through every mission:
 godot --headless --path . -- test=missions fresh
 ```
 
-To render a screenshot, pass `play at=x,z,yaw,pitch hour=H` and add `--write-movie shot.png --quit-after 10`.
+Plays through the jobs: three fares and a quit, a naan round and a cold one, and a chai round and a spilled one:
+
+```bash
+godot --headless --path . -- test=jobs fresh
+```
+
+To render a screenshot, pass `play at=x,z,yaw,pitch hour=H` and add `--write-movie shot.png --quit-after 10`. Add `job=savari`, `job=naan` or `job=chai` to start a job straight away, `atdrop` to stand by its first delivery, and `bigmap` to open the map.
 
 Music and sound effects were generated with Astrocade's AI.

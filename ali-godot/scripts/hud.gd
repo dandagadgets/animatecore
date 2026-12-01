@@ -405,7 +405,7 @@ func _build_title(root: Control) -> void:
 	var chips := HBoxContainer.new()
 	chips.alignment = BoxContainer.ALIGNMENT_CENTER
 	chips.add_theme_constant_override("separation", 8)
-	for c in ["Garam Naan", "Rickshaw Wala", "Gali Cricket", "15 Patangein"]:
+	for c in (["Rickshaw Savari", "Naan Delivery", "Chai Tray", "15 Patangein"] if Jobs.ENABLED else ["Garam Naan", "Rickshaw Wala", "Gali Cricket", "15 Patangein"]):
 		var cp := panel(box(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.3), 99, 2, 4))
 		cp.add_child(label(c, 17, YELLOW))
 		chips.add_child(cp)
@@ -943,8 +943,11 @@ func icons() -> Array:
 		for k in M.defs:
 			var d: Dictionary = M.defs[k]
 			out.append({"x": d["at"].x, "z": d["at"].y, "c": d["color"], "l": d["letter"], "pin": true})
-	var dh: Vector2 = game.W.place("dhaba")
-	out.append({"x": dh.x, "z": dh.y, "c": TEAL, "l": "Ch"})
+	var J = game.jobs
+	out.append_array(J.icons())
+	if not (Jobs.ENABLED and J.active == null and M.active == null):   # the chai job's icon marks the dhaba
+		var dh: Vector2 = game.W.place("dhaba")
+		out.append({"x": dh.x, "z": dh.y, "c": TEAL, "l": "Ch"})
 	var dz: Vector2 = game.W.place("darzi")
 	out.append({"x": dz.x, "z": dz.y, "c": Color("2b59c3"), "l": "D"})
 	if M.objective != null:
