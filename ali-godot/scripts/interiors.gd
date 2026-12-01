@@ -155,7 +155,7 @@ func _build_room(root: Node3D, k: int) -> void:
 	root.add_child(r)
 	var hx := ROOM.x / 2.0
 	var hz := ROOM.z / 2.0
-	var wall_col := [Color("e9dcc4"), Color("d6e4dc"), Color("efe2c8"), Color("dfe3ef")][k]
+	var wall_col: Color = [Color("e9dcc4"), Color("d6e4dc"), Color("efe2c8"), Color("dfe3ef")][k]
 	var wall := _mat(wall_col, 0.9, "plain", 0.5)
 	var floor_m := _mat(Color("c9b79c"), 0.6, "tiles", 0.6) if kind != "bethak" else _mat(Color("d8d4cc"), 0.3, "marble", 0.6)
 	_box(r, o + Vector3(0, -0.05, 0), Vector3(ROOM.x, 0.1, ROOM.z), floor_m)
@@ -229,7 +229,7 @@ func _build_room(root: Node3D, k: int) -> void:
 			for y in [0.4, 1.0, 1.6, 2.2]:
 				_box(r, o + Vector3(0, y, -hz + 0.35), Vector3(7.5, 0.05, 0.6), wood)
 				for j in 18:
-					var bc := [Color("e6007e"), Color("ffcc00"), Color("00a19a"), Color("ff6a00"), Color("2b59c3"), Color("f4f4f0")][(j + int(y * 10)) % 6]
+					var bc: Color = [Color("e6007e"), Color("ffcc00"), Color("00a19a"), Color("ff6a00"), Color("2b59c3"), Color("f4f4f0")][(j + int(y * 10)) % 6]
 					_box(r, o + Vector3(-3.4 + j * 0.4, y + 0.17, -hz + 0.35), Vector3(0.28, 0.3, 0.3), _mat(bc, 0.6))
 			_box(r, o + Vector3(1.6, 0.5, -0.4), Vector3(3.0, 1.0, 0.8), wood, true)
 			_box(r, o + Vector3(2.4, 1.1, -0.4), Vector3(0.45, 0.2, 0.35), _mat(Color("2a2a2a"), 0.4))
