@@ -5,19 +5,8 @@ MADE WITH
   Godot Engine (godotengine.org), MIT license. See licenses/GODOT_LICENSE.txt
   Blender (blender.org)
 
-PEOPLE
-  Bodies, skins, eyes, hair and shoes: MakeHuman system assets (makehumancommunity.org), CC0 public domain
-  Built with MPFB 2 for Blender
+ART
   Shalwar kameez, waistcoats, dupattas, caps, turbans and beards: modelled for this game
-
-MOTION CAPTURE
-  Walking and running: Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu
-  The database was created with funding from NSF EIA-0196217.
-  BVH conversion by Bruce Hahne.
-
-TEXTURES
-  Photo textures (asphalt, tiles, brick, sandstone, dirt, grass, marble, wood, plaster, tree bark):
-  Poly Haven (polyhaven.com), CC0 public domain
   Truck art, shop signs, leaves, decals and number plates: made for this game
 
 FONTS
