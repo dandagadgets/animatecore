@@ -86,7 +86,6 @@ func _place_doors(root: Node3D) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = _door_mat()
-	mi.visibility_range_end = 180.0
 	root.add_child(mi)
 	print("INTERIORS doors ", doors.size())
 
@@ -251,7 +250,7 @@ func _build_room(root: Node3D, k: int) -> void:
 			_box(r, o + Vector3(2.2, 2.0, -hz + 0.03), Vector3(1.8, 1.0, 0.03), _mat(Color("01411c"), 0.6))
 			game.npcs.add_static("ustad" if k == 2 else "ped_20", 1.0, o.x - 2.5, o.z - 2.6, 0.0, "sit",
 				[["Baitho beta, chai piyo.", "Sit down, son, have some tea."], ["Purane Lahore ki baat hi aur thi.", "Old Lahore was something else."]])
-	rooms.append({"spawn": Vector2(o.x, o.z + hz - 1.1), "exit": Vector2(o.x, o.z + hz - 0.5)})
+	rooms.append({"spawn": Vector2(o.x + 0.6, o.z + hz - 2.6), "exit": Vector2(o.x, o.z + hz - 0.5)})
 
 # ---------------- entering and leaving ----------------
 func update(dt: float) -> void:
@@ -274,7 +273,7 @@ func interactions() -> Array:
 			for di in grid.get(key + Vector2i(dx, dz), []):
 				var dd: Array = doors[di]
 				var dp: Vector2 = dd[0]
-				out.append({"x": dp.x, "z": dp.y, "r": 1.5, "label": "Andar jao · %s" % NAMES[KINDS[dd[2]]], "act": enter.bind(di), "veh": false})
+				out.append({"x": dp.x, "z": dp.y, "r": 2.2, "label": "Andar jao · %s" % NAMES[KINDS[dd[2]]], "act": enter.bind(di), "veh": false})
 	return out
 
 func enter(di: int) -> void:
@@ -286,7 +285,8 @@ func enter(di: int) -> void:
 	p.x = sp.x; p.z = sp.y; p.heading = PI
 	p.vx = 0.0; p.vz = 0.0
 	game.cam_yaw = PI
-	game.cam_dist = 3.2
+	game.cam_dist = 3.4
+	game.cam_pitch = 0.5    # look down into the room
 	inside = true
 	_set_outdoor_fx(false)
 	game.audio.play("coins", 0.25, 0.6)
@@ -296,6 +296,7 @@ func leave() -> void:
 	p.x = back_to.x; p.z = back_to.y; p.heading = back_to.z
 	game.cam_yaw = back_to.z
 	game.cam_dist = 5.5
+	game.cam_pitch = 0.3
 	inside = false
 	_set_outdoor_fx(true)
 

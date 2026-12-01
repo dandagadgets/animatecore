@@ -132,6 +132,11 @@ func _ready() -> void:
 			best.x = player.x; best.z = player.z; best.heading = cam_yaw
 			vehicles.update_circles(best)
 			enter_vehicle(best)
+	if args.has("atdoor"):   # test hook: stand in front of door N facing it
+		var dd: Array = interiors.doors[int(args["atdoor"])]
+		player.x = dd[0].x; player.z = dd[0].y; player.heading = dd[1]; cam_yaw = dd[1]
+	if args.has("indoor"):   # test hook: go inside through door N
+		interiors.enter(int(args["indoor"]))
 	if args.has("hidehud"):
 		hud.hud.visible = false
 	if args.has("credits"):
@@ -621,6 +626,8 @@ func _update_camera(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 2.5)
 	var sh := shake * 0.35
 	cam.position = Vector3(tx + ox * cam_k + randf_range(-0.5, 0.5) * sh, ty + oy * cam_k + 0.2 + randf_range(-0.5, 0.5) * sh, tz + oz * cam_k + randf_range(-0.5, 0.5) * sh)
+	if interiors.inside:
+		cam.position.y = minf(cam.position.y, 2.95)   # stay under the ceiling
 	cam.look_at(Vector3(tx, ty, tz), Vector3.UP)
 	var fov_t := 62.0 + (minf(14.0, absf(v.speed) * 0.5) if v != null else 0.0)
 	cam.fov = U.damp(cam.fov, fov_t, 3.0, dt)
@@ -656,6 +663,9 @@ func _test_hooks() -> void:
 		interiors.enter(0)
 		var it2 = pick_interaction()
 		print("TEST inside=%s at %.0f,%.0f prompt=%s" % [interiors.inside, player.x, player.z, it2["label"] if it2 != null else "none"])
+		for i in 30:
+			_update_foot(1.0 / 30.0)
+		print("TEST walked inside, still in room=%s at %.1f,%.1f" % [player.x > 1900.0, player.x, player.z])
 		interiors.leave()
 		print("TEST outside again=%s blocked=%s" % [not interiors.inside, W.blocked(player.x, player.z, 0.3)])
 		get_tree().quit()

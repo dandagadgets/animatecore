@@ -90,6 +90,9 @@ func collide(x: float, z: float, r: float) -> Array:
 								dx2 /= d3; dz2 /= d3
 							x = c[1] + dx2 * mm; z = c[2] + dz2 * mm
 							hit = true; nx += dx2; nz += dz2
+	if x > 1500.0 and z > 1500.0:
+		var l0 := maxf(sqrt(nx * nx + nz * nz), 0.0001)
+		return [x, z, hit, nx / l0, nz / l0]  # interiors live out here: no map-edge clamp
 	if x < bounds.position.x:
 		x = bounds.position.x; hit = true; nx += 1.0
 	if x > bounds.end.x:
