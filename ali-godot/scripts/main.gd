@@ -125,6 +125,8 @@ func _ready() -> void:
 			enter_vehicle(best)
 	if args.has("hidehud"):
 		hud.hud.visible = false
+	if args.has("credits"):
+		hud.show_credits()
 
 func _setup_input() -> void:
 	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P]}
@@ -395,7 +397,7 @@ func _poll_actions() -> void:
 func _sync_mouse() -> void:
 	if args.has("nocapture") or not get_window().has_focus():
 		return
-	var menu: bool = mode == "title" or hud.pause_open or hud.title.visible or hud.bigmap.visible or hud.dialog_open
+	var menu: bool = mode == "title" or hud.pause_open or hud.title.visible or hud.bigmap.visible or hud.dialog_open or hud.credits_ui.visible
 	var want := Input.MOUSE_MODE_VISIBLE if menu or mode == "cine" else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want

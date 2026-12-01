@@ -95,6 +95,7 @@ func setup(g) -> void:
 	_build_title(root)
 	_build_pause(root)
 	_build_bigmap(root)
+	_build_credits(root)
 
 # ---------- style helpers ----------
 ## Anchor a control at (ax, ay) of the screen (0, 0.5 or 1 on each axis) with an offset; it grows away from the edge.
@@ -406,7 +407,9 @@ func _build_title(root: Control) -> void:
 	b_play = button("Khelo  ·  Play")
 	b_new = button("Naya khel  ·  New game", false)
 	var b_quit := button("Bahar  ·  Quit", false)
-	for b in [b_play, b_new, b_quit]:
+	var b_cred := button("Credits", false)
+	b_cred.pressed.connect(show_credits)
+	for b in [b_play, b_new, b_cred, b_quit]:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(b)
 	b_play.pressed.connect(game.title_play.bind(false))
@@ -466,7 +469,9 @@ func _build_pause(root: Control) -> void:
 	var b_snd := button("", false)
 	var b_ng := button("Naya khel  ·  New game", false)
 	var b_q := button("Bahar  ·  Quit", false)
-	for b in [b_res, b_gfx, b_mus, b_snd, b_ng, b_q]:
+	var b_cr := button("Credits", false)
+	b_cr.pressed.connect(show_credits)
+	for b in [b_res, b_gfx, b_mus, b_snd, b_ng, b_cr, b_q]:
 		col.add_child(b)
 	var names := ["Low", "Medium", "High", "Ultra"]
 	var refresh := func():
@@ -501,6 +506,50 @@ func _build_pause(root: Control) -> void:
 	pause_ui.set_meta("newbtn", b_ng)
 	pause_ui.visible = false
 	root.add_child(pause_ui)
+
+var credits_ui: Control
+
+## Credits and licenses (fonts, engine, motion capture, assets). Text comes from CREDITS.txt plus Godot's own notice.
+func _build_credits(root: Control) -> void:
+	credits_ui = ColorRect.new()
+	(credits_ui as ColorRect).color = Color(0, 0, 0, 0.82)
+	credits_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	credits_ui.mouse_filter = Control.MOUSE_FILTER_STOP
+	var card := panel(box(Color(GREEN, 0.96), YELLOW, 18, 3, 18))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.custom_minimum_size = Vector2(820, 600)
+	card.anchor_left = 0.5; card.anchor_right = 0.5; card.anchor_top = 0.5; card.anchor_bottom = 0.5
+	card.offset_left = -410; card.offset_right = 410; card.offset_top = -320; card.offset_bottom = 320
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	card.add_child(col)
+	var h := label("Shukriya  ·  Credits", 40, YELLOW, f_xbold)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(h)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(780, 470)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var txt := ""
+	var f := FileAccess.open("res://CREDITS.txt", FileAccess.READ)
+	if f != null:
+		txt = f.get_as_text()
+	txt += "\nLICENSES\n  The full license texts are in the \"licenses\" folder next to the game.\n\nGODOT ENGINE\n" + Engine.get_license_text()
+	var body := label(txt, 17, CREAM, f_med)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(760, 0)
+	sc.add_child(body)
+	col.add_child(sc)
+	var back := button("Wapas  ·  Back", true)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func(): credits_ui.visible = false)
+	col.add_child(back)
+	credits_ui.add_child(card)
+	credits_ui.visible = false
+	root.add_child(credits_ui)
+
+func show_credits() -> void:
+	credits_ui.visible = true
 
 func toggle_pause() -> void:
 	pause_open = not pause_open
