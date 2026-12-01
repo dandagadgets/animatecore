@@ -1266,17 +1266,6 @@
 				"metallicFactor":0,
 				"roughnessFactor":0.8500000238418579
 			}
-		},
-		{
-			"doubleSided":true,
-			"name":"ustad_vest",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":13
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.8500000238418579
-			}
 		}
 	],
 	"meshes":[
@@ -1414,17 +1403,6 @@
 					},
 					"indices":71,
 					"material":11
-				},
-				{
-					"attributes":{
-						"POSITION":72,
-						"NORMAL":73,
-						"TEXCOORD_0":74,
-						"JOINTS_0":75,
-						"WEIGHTS_0":76
-					},
-					"indices":77,
-					"material":12
 				}
 			]
 		}
@@ -1481,10 +1459,6 @@
 		{
 			"sampler":0,
 			"source":11
-		},
-		{
-			"sampler":0,
-			"source":12
 		}
 	],
 	"images":[
@@ -1547,16 +1521,11 @@
 			"mimeType":"image/jpeg",
 			"name":"cloth_weave_d1d1ce",
 			"uri":"tex/cloth_weave_d1d1ce.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"cloth_weave_272727",
-			"uri":"tex/cloth_weave_272727.jpg"
 		}
 	],
 	"skins":[
 		{
-			"inverseBindMatrices":78,
+			"inverseBindMatrices":72,
 			"joints":[
 				52,
 				51,
@@ -2171,52 +2140,6 @@
 		{
 			"bufferView":72,
 			"componentType":5126,
-			"count":2614,
-			"max":[
-				0.16615834832191467,
-				1.5473418235778809,
-				0.1745813637971878
-			],
-			"min":[
-				-0.16615834832191467,
-				1.0725048780441284,
-				-0.12609359622001648
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":73,
-			"componentType":5126,
-			"count":2614,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":74,
-			"componentType":5126,
-			"count":2614,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":75,
-			"componentType":5121,
-			"count":2614,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":76,
-			"componentType":5126,
-			"count":2614,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":77,
-			"componentType":5123,
-			"count":15144,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":78,
-			"componentType":5126,
 			"count":53,
 			"type":"MAT4"
 		}
@@ -2656,44 +2579,8 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":31368,
-			"byteOffset":1361224,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":31368,
-			"byteOffset":1392592,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":20912,
-			"byteOffset":1423960,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":10456,
-			"byteOffset":1444872,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":41824,
-			"byteOffset":1455328,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":30288,
-			"byteOffset":1497152,
-			"target":34963
-		},
-		{
-			"buffer":0,
 			"byteLength":3392,
-			"byteOffset":1527440
+			"byteOffset":1361224
 		}
 	],
 	"samplers":[
@@ -2704,7 +2591,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":1530832,
+			"byteLength":1364616,
 			"uri":"ustad.bin"
 		}
 	]

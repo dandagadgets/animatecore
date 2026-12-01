@@ -44,6 +44,7 @@ def person(name, female=False, kid=False, old=False, **kw):
     for key in ("vest", "pagri", "dupatta"):
         if isinstance(kw.get(key), str):
             kw[key] = hexc(kw[key])
+    kw.pop("vest", None)  # no waistcoats: plain shalwar kameez for everyone
     if kw.get("topi") is True:
         kw["topi"] = hexc('#f4f4f0', 0.92)
     c.update(kw)

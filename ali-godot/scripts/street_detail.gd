@@ -175,7 +175,49 @@ func _p_tyres(st: SurfaceTool) -> void:
 func _put(name: String, x: float, z: float, y: float = 0.0, yaw: float = 0.0, s: float = 1.0) -> void:
 	props[name]["xf"].append(Transform3D(Basis.from_euler(Vector3(0, yaw, 0)).scaled(Vector3(s, s, s)), Vector3(x, y, z)))
 
+const PROP_FOOT := {"chair": 0.75, "crates": 0.9, "cylinder": 0.55, "trash": 0.7, "cooler": 0.75, "generator": 1.0, "drum": 0.75,
+	"bricks": 1.0, "cart": 1.6, "pots": 0.9, "tyres": 0.9}
+
+## Dark soft blobs on the pavement under each prop (contact shadows), all in one MultiMesh.
+func _prop_shadows() -> void:
+	var xs: Array = []
+	for name in props:
+		if not PROP_FOOT.has(name):
+			continue
+		for t in props[name]["xf"]:
+			var tr: Transform3D = t
+			var f: float = PROP_FOOT[name] * tr.basis.get_scale().x
+			xs.append(Transform3D(Basis(tr.basis.get_rotation_quaternion()).scaled(Vector3(f, 1, f)), tr.origin + Vector3(0, 0.012, 0)))
+	if xs.is_empty():
+		return
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var d := Vector2(x - 31.5, y - 31.5).length() / 32.0
+			img.set_pixel(x, y, Color(0, 0, 0, pow(clampf(1.0 - d, 0.0, 1.0), 1.5) * 0.75))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_receive_shadows = true
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE
+	pm.material = m
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = pm
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 120.0
+	root.add_child(mmi)
+
 func _flush_props() -> void:
+	_prop_shadows()
 	for name in props:
 		var p: Dictionary = props[name]
 		var list: Array = p["xf"]

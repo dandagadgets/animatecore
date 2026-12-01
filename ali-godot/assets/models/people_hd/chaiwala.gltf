@@ -1228,17 +1228,6 @@
 				"metallicFactor":0,
 				"roughnessFactor":0.699999988079071
 			}
-		},
-		{
-			"doubleSided":true,
-			"name":"chaiwala_vest",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":11
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.8500000238418579
-			}
 		}
 	],
 	"meshes":[
@@ -1354,17 +1343,6 @@
 					},
 					"indices":59,
 					"material":9
-				},
-				{
-					"attributes":{
-						"POSITION":60,
-						"NORMAL":61,
-						"TEXCOORD_0":62,
-						"JOINTS_0":63,
-						"WEIGHTS_0":64
-					},
-					"indices":65,
-					"material":10
 				}
 			]
 		}
@@ -1413,10 +1391,6 @@
 		{
 			"sampler":0,
 			"source":9
-		},
-		{
-			"sampler":0,
-			"source":10
 		}
 	],
 	"images":[
@@ -1469,16 +1443,11 @@
 			"mimeType":"image/png",
 			"name":"beard_28211e_40",
 			"uri":"tex/beard_28211e_40.png"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"cloth_weave_50372f",
-			"uri":"tex/cloth_weave_50372f.jpg"
 		}
 	],
 	"skins":[
 		{
-			"inverseBindMatrices":66,
+			"inverseBindMatrices":60,
 			"joints":[
 				52,
 				51,
@@ -2001,52 +1970,6 @@
 		{
 			"bufferView":60,
 			"componentType":5126,
-			"count":2630,
-			"max":[
-				0.16502520442008972,
-				1.4822076559066772,
-				0.17382705211639404
-			],
-			"min":[
-				-0.16502520442008972,
-				1.0124837160110474,
-				-0.11748632043600082
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":61,
-			"componentType":5126,
-			"count":2630,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":62,
-			"componentType":5126,
-			"count":2630,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":63,
-			"componentType":5121,
-			"count":2630,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":64,
-			"componentType":5126,
-			"count":2630,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":65,
-			"componentType":5123,
-			"count":15240,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":66,
-			"componentType":5126,
 			"count":53,
 			"type":"MAT4"
 		}
@@ -2414,44 +2337,8 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":31560,
-			"byteOffset":1338348,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":31560,
-			"byteOffset":1369908,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":21040,
-			"byteOffset":1401468,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":10520,
-			"byteOffset":1422508,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":42080,
-			"byteOffset":1433028,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":30480,
-			"byteOffset":1475108,
-			"target":34963
-		},
-		{
-			"buffer":0,
 			"byteLength":3392,
-			"byteOffset":1505588
+			"byteOffset":1338348
 		}
 	],
 	"samplers":[
@@ -2462,7 +2349,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":1508980,
+			"byteLength":1341740,
 			"uri":"chaiwala.bin"
 		}
 	]

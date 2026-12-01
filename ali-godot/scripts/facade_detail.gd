@@ -12,6 +12,18 @@ const WW := 4.0 * 124.0 / 256.0
 var parts := {}   # part name -> Array of [Transform3D, Color]
 var lamps := {}   # 4 m grid cell -> lamp positions (keep balconies and AC units clear of lamp posts)
 
+var road_segs: Array = []
+
+func _road_near(x: float, z: float, r: float) -> bool:
+	var p := Vector2(x, z)
+	for sg in road_segs:
+		var a := Vector2(sg[0], sg[1])
+		var ab := Vector2(sg[2], sg[3]) - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if p.distance_to(a + ab * t) < r:
+			return true
+	return false
+
 func _near_lamp(p: Vector3) -> bool:
 	var cx := floori(p.x / 4.0)
 	var cz := floori(p.z / 4.0)
@@ -36,6 +48,7 @@ func build(parent: Node3D, quality: int) -> void:
 	var cells: Dictionary = d["cells"]
 	var wd = U.load_json("res://assets/data/world.json")
 	if wd != null:
+		road_segs = wd["roadSegs"]
 		for l in wd["lamps"]:
 			var k := Vector2i(floori(float(l[0]) / 4.0), floori(float(l[1]) / 4.0))
 			if not lamps.has(k):
@@ -69,6 +82,8 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 	# a box lying on the wall: s along, out from the wall, base height, size (along, height, out)
 	var basis_for := func(sz: Vector3) -> Basis:
 		return Basis(u * sz.x, Vector3(0, sz.y, 0), n * sz.z)
+	var mid := o + u * (length / 2.0) + n * 6.0
+	var road_facing := _road_near(mid.x, mid.z, 7.5)
 	var s0 := (ceilf(off * 4.0) / 4.0 - off) * 16.0
 	var sb := s0 - BAY
 	while sb < length:
@@ -77,7 +92,7 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 		if sc - 1.3 < 0.3 or sc + 1.3 > length - 0.3:
 			continue
 		var bx := int(floorf(fposmod(sc / 16.0 + off, 1.0) * 4.0)) % 4
-		var y0 := FLOOR
+		var y0 := 0.0
 		while y0 + FLOOR <= h - 0.3:
 			var vmid := fposmod((y0 + FLOOR / 2.0) / 14.0, 1.0)
 			var fy := int(floorf((1.0 - vmid) * 4.0)) % 4
@@ -92,6 +107,9 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 			var put := func(part: String, s: float, out: float, base: float, sz: Vector3, col: Color = Color.WHITE) -> void:
 				var p := o + u * s + n * (out + sz.z / 2.0) + Vector3(0, base + sz.y / 2.0, 0)
 				_add(part, Transform3D(basis_for.call(sz), p), col)
+			var ground := top - y < FLOOR + 0.1
+			if ground and (not bool(c["door"]) or road_facing):
+				continue   # ground floor facing a road: shop shutters and street props live there
 			if float(c["kind"]) < 0.1:
 				put.call("ac", sc - 0.04, 0.0, top - FLOOR * 0.62 - 0.27, Vector3(0.86, 0.55, 0.55))
 				continue
@@ -100,11 +118,12 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 			var wy1 := top - FLOOR * 46.0 / 256.0
 			put.call("chajja", sc, 0.0, top - FLOOR * 42.0 / 256.0, Vector3(WW + 0.55, 0.09, 0.55))
 			if door:
-				put.call("slab", sc, 0.0, wy0 - 0.12, Vector3(WW + 0.5, 0.12, 0.95))
-				put.call("railing", sc, 0.9, wy0, Vector3(WW + 0.45, 0.95, 0.03))
+				var dep := 0.45 if ground else 0.95   # ground floor: a shallow French-balcony ledge
+				put.call("slab", sc, 0.0, wy0 - 0.12, Vector3(WW + 0.3, 0.12, dep))
+				put.call("railing", sc, dep - 0.06, wy0, Vector3(WW + 0.22, 0.95, 0.03))
 				for sd in [-1.0, 1.0]:
-					put.call("railing", sc + sd * (WW + 0.42) / 2.0, 0.05, wy0, Vector3(0.03, 0.95, 0.86))
-				put.call("rail", sc, 0.88, wy0 + 0.95, Vector3(WW + 0.5, 0.05, 0.07))
+					put.call("railing", sc + sd * (WW + 0.2) / 2.0, 0.02, wy0, Vector3(0.03, 0.95, dep - 0.06))
+				put.call("rail", sc, dep - 0.08, wy0 + 0.95, Vector3(WW + 0.26, 0.05, 0.07))
 			else:
 				put.call("sill", sc, 0.0, wy0 - 0.07, Vector3(WW + 0.25, 0.07, 0.15))
 			if quality >= 1:

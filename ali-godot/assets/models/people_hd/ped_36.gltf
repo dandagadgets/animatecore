@@ -1197,21 +1197,10 @@
 		},
 		{
 			"doubleSided":true,
-			"name":"ped_36_vest",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":9
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.8500000238418579
-			}
-		},
-		{
-			"doubleSided":true,
 			"name":"ped_36_topi",
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":10
+					"index":9
 				},
 				"metallicFactor":0,
 				"roughnessFactor":0.8500000238418579
@@ -1320,17 +1309,6 @@
 					},
 					"indices":53,
 					"material":8
-				},
-				{
-					"attributes":{
-						"POSITION":54,
-						"NORMAL":55,
-						"TEXCOORD_0":56,
-						"JOINTS_0":57,
-						"WEIGHTS_0":58
-					},
-					"indices":59,
-					"material":9
 				}
 			]
 		}
@@ -1375,10 +1353,6 @@
 		{
 			"sampler":0,
 			"source":8
-		},
-		{
-			"sampler":0,
-			"source":9
 		}
 	],
 	"images":[
@@ -1424,18 +1398,13 @@
 		},
 		{
 			"mimeType":"image/jpeg",
-			"name":"cloth_weave_243149",
-			"uri":"tex/cloth_weave_243149.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
 			"name":"cloth_weave_e0e0dc",
 			"uri":"tex/cloth_weave_e0e0dc.jpg"
 		}
 	],
 	"skins":[
 		{
-			"inverseBindMatrices":60,
+			"inverseBindMatrices":54,
 			"joints":[
 				52,
 				51,
@@ -1866,52 +1835,6 @@
 		{
 			"bufferView":48,
 			"componentType":5126,
-			"count":2674,
-			"max":[
-				0.18035827577114105,
-				1.6743590831756592,
-				0.19542831182479858
-			],
-			"min":[
-				-0.18035827577114105,
-				1.1427632570266724,
-				-0.12734566628932953
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":49,
-			"componentType":5126,
-			"count":2674,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":50,
-			"componentType":5126,
-			"count":2674,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":51,
-			"componentType":5121,
-			"count":2674,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":52,
-			"componentType":5126,
-			"count":2674,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":53,
-			"componentType":5123,
-			"count":15492,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":54,
-			"componentType":5126,
 			"count":160,
 			"max":[
 				0.08654680848121643,
@@ -1926,37 +1849,37 @@
 			"type":"VEC3"
 		},
 		{
-			"bufferView":55,
+			"bufferView":49,
 			"componentType":5126,
 			"count":160,
 			"type":"VEC3"
 		},
 		{
-			"bufferView":56,
+			"bufferView":50,
 			"componentType":5126,
 			"count":160,
 			"type":"VEC2"
 		},
 		{
-			"bufferView":57,
+			"bufferView":51,
 			"componentType":5121,
 			"count":160,
 			"type":"VEC4"
 		},
 		{
-			"bufferView":58,
+			"bufferView":52,
 			"componentType":5126,
 			"count":160,
 			"type":"VEC4"
 		},
 		{
-			"bufferView":59,
+			"bufferView":53,
 			"componentType":5123,
 			"count":858,
 			"type":"SCALAR"
 		},
 		{
-			"bufferView":60,
+			"bufferView":54,
 			"componentType":5126,
 			"count":53,
 			"type":"MAT4"
@@ -2253,80 +2176,44 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":32088,
+			"byteLength":1920,
 			"byteOffset":1246172,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":32088,
-			"byteOffset":1278260,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":21392,
-			"byteOffset":1310348,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":10696,
-			"byteOffset":1331740,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":42784,
-			"byteOffset":1342436,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":30984,
-			"byteOffset":1385220,
-			"target":34963
-		},
-		{
-			"buffer":0,
 			"byteLength":1920,
-			"byteOffset":1416204,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1920,
-			"byteOffset":1418124,
+			"byteOffset":1248092,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1280,
-			"byteOffset":1420044,
+			"byteOffset":1250012,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":640,
-			"byteOffset":1421324,
+			"byteOffset":1251292,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":2560,
-			"byteOffset":1421964,
+			"byteOffset":1251932,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":1716,
-			"byteOffset":1424524,
+			"byteOffset":1254492,
 			"target":34963
 		},
 		{
 			"buffer":0,
 			"byteLength":3392,
-			"byteOffset":1426240
+			"byteOffset":1256208
 		}
 	],
 	"samplers":[
@@ -2337,7 +2224,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":1429632,
+			"byteLength":1259600,
 			"uri":"ped_36.bin"
 		}
 	]

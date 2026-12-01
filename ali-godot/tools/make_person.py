@@ -737,7 +737,7 @@ if CFG.get("vest"):
         bmesh.ops.bisect_plane(bm, geom=g, plane_co=p0, plane_no=n, clear_outer=clear)
     cut(Vector((ua.x - 0.025, 0, ua.z)), Vector((1, 0, 0)), True)           # armholes
     cut(Vector((-ua.x + 0.025, 0, ua.z)), Vector((-1, 0, 0)), True)
-    cut(Vector((0, 0, Z_WAIST - 0.03)), Vector((0, 0, -1)), True)          # hem
+    cut(Vector((0, 0, Z_WAIST + 0.035)), Vector((0, 0, -1)), True)         # hem: above where the kameez skirt starts
     k = 0.42
     cut(Vector((0, 0, zv)), Vector((1, 0, -k)), False)                     # V neck edges
     cut(Vector((0, 0, zv)), Vector((-1, 0, -k)), False)
@@ -752,6 +752,9 @@ if CFG.get("vest"):
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.to_mesh(vest.data); bm.free()
+    SB = BVHTree.FromPolygons([v.co.copy() for v in skirt.data.vertices], [tuple(p.vertices) for p in skirt.data.polygons])
+    KB2 = BVHTree.FromPolygons([v.co.copy() for v in kam.data.vertices], [tuple(p.vertices) for p in kam.data.polygons])
+    pushout(vest, [KB2, SB], 0.012)
     # a waistcoat moves with the chest and shoulders, not the arms
     for sd in "lr":
         ga = vest.vertex_groups.get("upperarm_" + sd)

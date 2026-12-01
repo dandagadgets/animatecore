@@ -101,10 +101,14 @@ func add_fixed_light(root: Node3D, pos: Vector3, col: Color, rng: float, energy:
 
 func apply_quality(q: int) -> void:
 	quality = q
-	env.ssao_enabled = q >= 1
-	env.ssao_radius = 1.4
-	env.ssao_intensity = 2.2
-	env.ssil_enabled = q >= 2
+	# ambient occlusion and sun shadows on every quality level: they ground buildings, props and people
+	env.ssao_enabled = true
+	env.ssao_radius = 1.8
+	env.ssao_intensity = 2.8
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssao_light_affect = 0.15
+	env.ssil_enabled = q >= 1
 	env.ssr_enabled = q >= 2
 	env.ssr_max_steps = 48
 	env.volumetric_fog_enabled = q >= 2
@@ -117,7 +121,9 @@ func apply_quality(q: int) -> void:
 	env.sdfgi_cascades = 4
 	env.sdfgi_min_cell_size = 0.4
 	if sun:
-		sun.shadow_enabled = q >= 1
+		sun.shadow_enabled = true
+		sun.shadow_blur = 1.2
+		sun.directional_shadow_max_distance = 140.0 if q == 0 else 220.0
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 ## Find materials in the imported city by name so night can light windows, signs and lamps.

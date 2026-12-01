@@ -1219,17 +1219,6 @@
 				"metallicFactor":0,
 				"roughnessFactor":0.8999999761581421
 			}
-		},
-		{
-			"doubleSided":true,
-			"name":"ali_0_vest",
-			"pbrMetallicRoughness":{
-				"baseColorTexture":{
-					"index":9
-				},
-				"metallicFactor":0,
-				"roughnessFactor":0.8500000238418579
-			}
 		}
 	],
 	"meshes":[
@@ -1323,17 +1312,6 @@
 					},
 					"indices":47,
 					"material":7
-				},
-				{
-					"attributes":{
-						"POSITION":48,
-						"NORMAL":49,
-						"TEXCOORD_0":50,
-						"JOINTS_0":51,
-						"WEIGHTS_0":52
-					},
-					"indices":53,
-					"material":8
 				}
 			]
 		}
@@ -1374,10 +1352,6 @@
 		{
 			"sampler":0,
 			"source":7
-		},
-		{
-			"sampler":0,
-			"source":8
 		}
 	],
 	"images":[
@@ -1420,16 +1394,11 @@
 			"mimeType":"image/jpeg",
 			"name":"cloth_weave_d0d0cc",
 			"uri":"tex/cloth_weave_d0d0cc.jpg"
-		},
-		{
-			"mimeType":"image/jpeg",
-			"name":"cloth_weave_1a2431",
-			"uri":"tex/cloth_weave_1a2431.jpg"
 		}
 	],
 	"skins":[
 		{
-			"inverseBindMatrices":54,
+			"inverseBindMatrices":48,
 			"joints":[
 				52,
 				51,
@@ -1860,52 +1829,6 @@
 		{
 			"bufferView":48,
 			"componentType":5126,
-			"count":2646,
-			"max":[
-				0.16104023158550262,
-				1.4785363674163818,
-				0.16596895456314087
-			],
-			"min":[
-				-0.16104023158550262,
-				1.0143916606903076,
-				-0.1073954850435257
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":49,
-			"componentType":5126,
-			"count":2646,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":50,
-			"componentType":5126,
-			"count":2646,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":51,
-			"componentType":5121,
-			"count":2646,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":52,
-			"componentType":5126,
-			"count":2646,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":53,
-			"componentType":5123,
-			"count":15336,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":54,
-			"componentType":5126,
 			"count":53,
 			"type":"MAT4"
 		}
@@ -2201,44 +2124,8 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":31752,
-			"byteOffset":1312100,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":31752,
-			"byteOffset":1343852,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":21168,
-			"byteOffset":1375604,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":10584,
-			"byteOffset":1396772,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":42336,
-			"byteOffset":1407356,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":30672,
-			"byteOffset":1449692,
-			"target":34963
-		},
-		{
-			"buffer":0,
 			"byteLength":3392,
-			"byteOffset":1480364
+			"byteOffset":1312100
 		}
 	],
 	"samplers":[
@@ -2249,7 +2136,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":1483756,
+			"byteLength":1315492,
 			"uri":"ali_0.bin"
 		}
 	]
