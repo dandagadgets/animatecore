@@ -241,7 +241,8 @@ func title_play(fresh: bool) -> void:
 	if not args.has("nocapture"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not missions.done.get("naan", false):
-		missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jao", "Ammi is calling you, go home")
+		if Missions.ENABLED:
+			missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jao", "Ammi is calling you, go home")
 	hud.toast("Lahore mein khush aamdeed!", "WASD chalo · Shift bhaago · E baat karo / gaari · Q mukka · M naqsha", Color("ffcc00"), 5.0)
 
 func add_money(n: int) -> void:
