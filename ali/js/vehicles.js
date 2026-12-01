@@ -1,4 +1,4 @@
-// ALI - vehicles: rickshaw, Honda-70 style bike, small car, painted truck. Player driving + traffic AI.
+// ALI - vehicles: rickshaw, 70cc-style bike, small car, painted truck. Player driving + traffic AI.
 'use strict';
 
 const VDEF = {

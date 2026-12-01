@@ -31,6 +31,8 @@ class Vehicle:
 	var bumped := 0.0
 	var lights: Array = []
 	var radius := 1.0
+	var vel := Vector2.ZERO      # world-space velocity (x, z): lets the car slide a little instead of turning on rails
+	var slip := 0.0              # sideways speed, for tyre sounds / effects
 
 var list: Array = []
 var root: Node3D
@@ -189,27 +191,56 @@ func sync(v: Vehicle, t: float) -> void:
 	v.node.position = Vector3(v.x, y, v.z)
 	v.node.rotation = Vector3(0, v.heading, v.lean)
 
-## Player driving. inp: {f,b,l,r,steer,brake}
+## Grip per vehicle type: how quickly sideways sliding is killed (higher = more planted).
+const GRIP := {"car": 7.5, "rickshaw": 6.5, "bike": 9.0, "truck": 5.5}
+
+## Player driving. inp: {thr (-1..1), steer (-1..1), brake (handbrake)}. Old keys f/b/l/r still work.
 func drive(v: Vehicle, inp: Dictionary, dt: float) -> void:
 	var D := v.def
-	var thr := (1.0 if inp["f"] else 0.0) - (1.0 if inp["b"] else 0.0)
-	if thr > 0.0:
-		v.speed += D["accel"] * dt * (2.5 if v.speed < -0.5 else 1.0) * (1.0 - maxf(0.0, v.speed) / (D["max"] * 1.05))
-	elif thr < 0.0:
-		v.speed -= (D["brake"] if v.speed > 0.5 else D["accel"] * 0.7) * dt
-	else:
-		v.speed = U.damp(v.speed, 0.0, 0.5, dt)
-	if inp["brake"]:
-		v.speed = U.damp(v.speed, 0.0, 2.5, dt)
-	v.speed = clampf(v.speed, -D["max"] * 0.35, D["max"] * (1.0 + game.boost_mult()))
-	var st := clampf((1.0 if inp["l"] else 0.0) - (1.0 if inp["r"] else 0.0) + inp["steer"], -1.0, 1.0)
-	v.steer = U.damp(v.steer, st, 7.0, dt)
-	var sf: float = clampf(absf(v.speed) / 4.0, 0.0, 1.0) * (1.0 - absf(v.speed) / (D["max"] * 2.4)) * (1.35 if inp["brake"] else 1.0)
-	v.heading += v.steer * D["turn"] * sf * signf(v.speed) * dt
-	var nx := v.x + sin(v.heading) * v.speed * dt
-	var nz := v.z + cos(v.heading) * v.speed * dt
 	var fx := sin(v.heading)
 	var fz := cos(v.heading)
+	var fwd := Vector2(fx, fz)
+	var right := Vector2(fz, -fx)
+	# current forward / sideways speed from the velocity vector
+	if v.vel == Vector2.ZERO and absf(v.speed) > 0.01:
+		v.vel = fwd * v.speed
+	var spd := v.vel.dot(fwd)
+	var side := v.vel.dot(right)
+	var thr: float = inp.get("thr", (1.0 if inp.get("f", false) else 0.0) - (1.0 if inp.get("b", false) else 0.0))
+	var maxs: float = D["max"] * (1.0 + game.boost_mult())
+	if thr > 0.05:
+		if spd < -0.5:
+			spd += D["brake"] * thr * dt          # pressing gas while rolling back = brake first
+		else:
+			spd += D["accel"] * thr * dt * (1.0 - clampf(spd / (maxs * 1.02), 0.0, 1.0)) * (1.25 if spd < 4.0 else 1.0)
+	elif thr < -0.05:
+		if spd > 0.5:
+			spd -= D["brake"] * -thr * dt
+		else:
+			spd -= D["accel"] * 0.6 * -thr * dt   # reverse
+	else:
+		spd = U.damp(spd, 0.0, 0.45, dt)          # rolling resistance + engine braking
+	var hand: bool = inp.get("brake", false)
+	if hand:
+		spd = U.damp(spd, 0.0, 1.6, dt)
+	spd = clampf(spd, -D["max"] * 0.35, maxs)
+	# steering: quick to turn in, quicker to straighten, softer at high speed
+	var st := clampf((1.0 if inp.get("l", false) else 0.0) - (1.0 if inp.get("r", false) else 0.0) + float(inp.get("steer", 0.0)), -1.0, 1.0)
+	var rate := 9.0 if absf(st) < absf(v.steer) or signf(st) != signf(v.steer) else 5.5
+	v.steer = U.damp(v.steer, st, rate, dt)
+	var low := clampf(absf(spd) / 3.5, 0.0, 1.0)
+	var high := 1.0 - 0.45 * clampf(absf(spd) / float(D["max"]), 0.0, 1.0)
+	var yaw: float = v.steer * D["turn"] * low * high * (1.4 if hand else 1.0) * signf(spd)
+	v.heading += yaw * dt
+	fx = sin(v.heading); fz = cos(v.heading)
+	fwd = Vector2(fx, fz); right = Vector2(fz, -fx)
+	# tyres pull the velocity towards where the vehicle points; the handbrake lets the back step out
+	var grip: float = GRIP.get(v.type, 7.0) * (0.3 if hand and absf(spd) > 6.0 else 1.0)
+	side = U.damp(side, 0.0, grip, dt)
+	v.vel = fwd * spd + right * side
+	v.slip = side
+	var nx := v.x + v.vel.x * dt
+	var nz := v.z + v.vel.y * dt
 	var off := maxf(0.0, D["len"] / 2.0 - D["wid"] / 2.0)
 	var r: float = D["wid"] * 0.55
 	var hit := false
@@ -242,15 +273,19 @@ func drive(v: Vehicle, inp: Dictionary, dt: float) -> void:
 						ov.bumped = 1.5
 	if hit:
 		var l := maxf(0.0001, sqrt(hnx * hnx + hnz * hnz))
-		var impact := -(fx * hnx / l + fz * hnz / l) * v.speed
-		if impact > 0.5:
-			v.speed *= -0.25 if impact > 6.0 else 0.55
-		if impact > 7.0 and v.crash_t <= 0.0:
-			game.on_crash(impact)
+		var n := Vector2(hnx / l, hnz / l)
+		var into := -v.vel.dot(n)
+		if into > 0.0:
+			# scrape along walls; only hard, head-on hits bounce back a little
+			v.vel += n * into * (1.0 + (0.25 if into > 6.0 else 0.0))
+			v.vel *= 0.92 if into < 4.0 else 0.7
+		if into > 7.0 and v.crash_t <= 0.0:
+			game.on_crash(into)
 			v.crash_t = 0.6
 	v.crash_t -= dt
+	v.speed = v.vel.dot(fwd)
 	v.x = nx; v.z = nz
-	v.lean = U.damp(v.lean, -v.steer * D["lean"] * clampf(absf(v.speed) / 10.0, 0.0, 1.0) * signf(v.speed), 6.0, dt)
+	v.lean = U.damp(v.lean, -v.steer * D["lean"] * clampf(absf(v.speed) / 10.0, 0.0, 1.0) * signf(v.speed) - side * 0.01, 6.0, dt)
 	update_circles(v)
 
 # ---------------- traffic ----------------

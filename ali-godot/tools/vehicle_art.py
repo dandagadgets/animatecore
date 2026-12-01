@@ -90,7 +90,7 @@ def panel(path, seed, bg, w=1024, h=512, text=True):
     im = im.resize((w, h), Image.LANCZOS)
     im.save(path)
 
-def plate(path, text="LHR 786"):
+def plate(path, text="ALI 786"):  # made-up plate, not a real registration
     W, H = 512 * SS, 128 * SS
     im = Image.new("RGB", (W, H), "#f4f4ee")
     d = ImageDraw.Draw(im)

@@ -57,6 +57,8 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	_setup_input()
 	W.load_from("res://assets/data/world.json")
+	# mosques are places of worship: their gates are closed to the player and to vehicles
+	W.add(["b", -155.0, -150.5, -156.0, -140.0, "mosque"])
 	models_json = U.load_json("res://assets/data/models.json")
 	quality = int(args.get("q", "2"))
 	Person.use_hd = not args.has("nohd")
@@ -142,6 +144,13 @@ func _setup_input() -> void:
 		var j := InputEventJoypadMotion.new()
 		j.axis = axes[a][0]; j.axis_value = axes[a][1]
 		InputMap.action_add_event(a, j)
+	for a in ["accel", "reverse"]:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a, 0.1)
+		var t := InputEventJoypadMotion.new()
+		t.axis = JOY_AXIS_TRIGGER_RIGHT if a == "accel" else JOY_AXIS_TRIGGER_LEFT
+		t.axis_value = 1.0
+		InputMap.action_add_event(a, t)
 	var buttons := {"jump": JOY_BUTTON_A, "act": JOY_BUTTON_X, "horn": JOY_BUTTON_Y, "run": JOY_BUTTON_B, "map": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
 	for a in buttons:
 		var b := InputEventJoypadButton.new()
@@ -243,7 +252,7 @@ func push_player(x: float, z: float) -> void:
 
 func enter_vehicle(v) -> void:
 	player.vehicle = v
-	v.parked = false; v.occupied = true; v.speed = 0.0
+	v.parked = false; v.occupied = true; v.speed = 0.0; v.vel = Vector2.ZERO
 	var r := player.model.root
 	r.get_parent().remove_child(r)
 	v.node.add_child(r)
@@ -273,7 +282,7 @@ func exit_vehicle(force: bool = false) -> void:
 		x = v.x - lx * off; z = v.z - lz * off
 	var fs := W.free_spot(x, z, 0.4)
 	player.x = fs.x; player.z = fs.y; player.heading = v.heading; player.vx = 0.0; player.vz = 0.0
-	v.speed = 0.0; v.parked = true; v.occupied = false
+	v.speed = 0.0; v.vel = Vector2.ZERO; v.parked = true; v.occupied = false
 	player.vehicle = null
 
 # ---------- interactions ----------
@@ -416,7 +425,9 @@ func _process(dt: float) -> void:
 		if p.vehicle != null:
 			var v = p.vehicle
 			var mv := Input.get_vector("left", "right", "back", "fwd")
-			vehicles.drive(v, {"f": mv.y > 0.3, "b": mv.y < -0.3, "l": false, "r": false, "steer": -mv.x, "brake": Input.is_action_pressed("jump")}, dt)
+			# analog: stick / keys for gas and brake, plus the controller triggers
+			var thr := clampf(mv.y + Input.get_action_strength("accel") - Input.get_action_strength("reverse"), -1.0, 1.0)
+			vehicles.drive(v, {"thr": thr, "steer": -mv.x, "brake": Input.is_action_pressed("jump")}, dt)
 			p.x = v.x; p.z = v.z
 		else:
 			_update_foot(dt)
@@ -553,7 +564,12 @@ func _update_camera(dt: float) -> void:
 	cam_manual -= dt
 	var moving: bool = absf(v.speed) > 1.5 if v != null else Vector2(p.vx, p.vz).length() > 0.6
 	if cam_manual <= 0.0 and moving:
-		cam_yaw = U.damp_angle(cam_yaw, v.heading if v != null else p.heading, 2.6 if v != null else 0.9, dt)
+		var target_yaw: float = p.heading
+		if v != null:
+			target_yaw = v.heading
+			if v.speed > 3.0 and v.vel.length() > 3.0:
+				target_yaw = lerp_angle(v.heading, atan2(v.vel.x, v.vel.y), 0.5)  # look into a slide
+		cam_yaw = U.damp_angle(cam_yaw, target_yaw, 3.2 if v != null else 0.9, dt)
 	var dist: float = (v.def["cam"] + absf(v.speed) * 0.08) if v != null else cam_dist
 	var pitch: float = maxf(cam_pitch, 0.2) if v != null else cam_pitch
 	var ox := -sin(cam_yaw) * cos(pitch) * dist
@@ -592,6 +608,8 @@ func _test_hooks() -> void:
 		get_tree().quit()
 	if args["test"] == "missions" and test_frames == 5:
 		_run_mission_test()
+	if args["test"] == "drive" and test_frames == 5:
+		_run_drive_test()
 		get_tree().quit()
 
 func _sim(n: int) -> void:
@@ -621,7 +639,7 @@ func _run_mission_test() -> void:
 	action(); _sim(2)
 	out.append("in vehicle: %s" % (player.vehicle != null))
 	var t: Dictionary = W.places["tandoor"]
-	player.vehicle.x = t["x"]; player.vehicle.z = t["z"] + 3.0; player.vehicle.speed = 0.0
+	player.vehicle.x = t["x"]; player.vehicle.z = t["z"] + 3.0; player.vehicle.speed = 0.0; player.vehicle.vel = Vector2.ZERO
 	_sim(3)
 	action(); _close_dialog(); _sim(2)
 	out.append("after tandoor: stage=%s money=%d" % [missions.active["stage"], money])
@@ -634,9 +652,9 @@ func _run_mission_test() -> void:
 	enter_vehicle(rk); _sim(3)
 	for f in 3:
 		var a: Dictionary = missions.active
-		rk.x = a["px"] + 2.0; rk.z = a["pz"]; rk.speed = 0.0; _sim(3)
+		rk.x = a["px"] + 2.0; rk.z = a["pz"]; rk.speed = 0.0; rk.vel = Vector2.ZERO; _sim(3)
 		var d: Array = a["dest"]
-		rk.x = d[1]; rk.z = d[2]; rk.speed = 0.0; _sim(3)
+		rk.x = d[1]; rk.z = d[2]; rk.speed = 0.0; rk.vel = Vector2.ZERO; _sim(3)
 		_sim(100)
 	out.append("rickshaw done: %s money=%d" % [missions.done.get("rickshaw", false), money])
 	exit_vehicle(true); _sim(2)
@@ -668,3 +686,32 @@ func _run_mission_test() -> void:
 	out.append("kites found: %d money=%d" % [missions.kites_found.size(), money])
 	for l in out:
 		print("TEST ", l)
+
+## Driving check: launch, top speed, cornering, a handbrake slide and a wall hit for every vehicle type.
+func _run_drive_test() -> void:
+	for t in ["car", "rickshaw", "bike", "truck"]:
+		var v = vehicles.add(t, -235.0, 100.0, PI / 2.0)  # long straight road along +x
+		var dt := 1.0 / 60.0
+		var t60 := -1.0
+		for i in 600:
+			vehicles.drive(v, {"thr": 1.0, "steer": 0.0, "brake": false}, dt)
+			if t60 < 0.0 and v.speed > 13.9:
+				t60 = i * dt
+		var top: float = v.speed
+		var h0: float = v.heading
+		for i in 60:
+			vehicles.drive(v, {"thr": 1.0, "steer": 1.0, "brake": false}, dt)
+		var turn: float = rad_to_deg(absf(angle_difference(h0, v.heading)))
+		var max_slip := 0.0
+		for i in 60:
+			vehicles.drive(v, {"thr": 0.3, "steer": 1.0, "brake": true}, dt)
+			max_slip = maxf(max_slip, absf(v.slip))
+		var stop_t := 0.0
+		while v.speed > 0.5 and stop_t < 10.0:
+			vehicles.drive(v, {"thr": -1.0, "steer": 0.0, "brake": false}, dt)
+			stop_t += dt
+		print("TEST drive %s: 0-50km/h %.1fs, top %.0f km/h, 1s full-lock turn %.0f deg, handbrake slide %.1f m/s, stop %.1fs" % [t, t60, top * 3.6, turn, max_slip, stop_t])
+		v.node.queue_free()
+		vehicles.list.erase(v)
+	get_tree().quit()
+

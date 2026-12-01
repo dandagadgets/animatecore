@@ -76,9 +76,9 @@ const OUT = '/home/user/animatecore/ali-godot/assets/textures/decals/';
       put('skid', c); }
     // 11-16 posters & wall chalking (Urdu)
     const posters = [
-      { bg: '#f2e6c8', head: 'عظیم الشان جلسہ', sub: 'JALSA · SUNDAY 5 PM', band: '#01411c', acc: '#d7263d' },
+      { bg: '#f2e6c8', head: 'بسنت میلہ', sub: 'BASANT MELA · SUNDAY 5 PM', band: '#01411c', acc: '#d7263d' },
       { bg: '#ffeb3b', head: 'سیل! سیل! سیل!', sub: 'ANARKALI SALE 50%', band: '#d7263d', acc: '#01411c' },
-      { bg: '#e3f2fd', head: 'حکیم صاحب سے ملیں', sub: 'DAWAKHANA · 0300-555-0147', band: '#1565c0', acc: '#e6007e' },
+      { bg: '#e3f2fd', head: 'حکیم صاحب سے ملیں', sub: 'DAWAKHANA · NEAR ANARKALI', band: '#1565c0', acc: '#e6007e' },
       { bg: '#fce4ec', head: 'کرکٹ ٹورنامنٹ', sub: 'GALI CRICKET CUP · PRIZE Rs 5000', band: '#e6007e', acc: '#ffcc00' },
       { bg: '#e8f5e9', head: 'اکیڈمی میں داخلے جاری', sub: 'ADMISSIONS OPEN · MATRIC / FSc', band: '#2e7d32', acc: '#ff6a00' },
     ];
@@ -91,7 +91,7 @@ const OUT = '/home/user/animatecore/ali-godot/assets/textures/decals/';
       const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(90,70,40,0)'); g.addColorStop(1, 'rgba(90,70,40,0.35)'); x.fillStyle = g; x.globalCompositeOperation = 'source-atop'; x.fillRect(0, 0, W, H);
       for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(0,0,0,0)'; x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.ellipse(R() * W, R() < 0.5 ? R() * 60 : H - R() * 60, 20 + R() * 40, 10 + R() * 30, R() * 3, 0, 7); x.fillStyle = 'rgba(0,0,0,1)'; x.fill(); }
       x.globalCompositeOperation = 'source-over'; put('poster_' + k, c); });
-    const chalk = [['لاہور زندہ باد', '#111'], ['یہاں گاڑی کھڑی کرنا منع ہے', '#b71c1c'], ['پاکستان زندہ باد', '#0b5d2a'], ['حکیم جی ۔ فون ۰۳۰۰۵۵۵۰۱۴۷', '#1a237e'], ['یہاں کوڑا پھینکنا منع ہے', '#b71c1c']];
+    const chalk = [['لاہور زندہ باد', '#111'], ['یہاں گاڑی کھڑی کرنا منع ہے', '#b71c1c'], ['پاکستان زندہ باد', '#0b5d2a'], ['حکیم جی ۔ انارکلی والے', '#1a237e'], ['یہاں کوڑا پھینکنا منع ہے', '#b71c1c']];
     chalk.forEach(([t, col], k) => { const W = 1024, H = 256, c = C(W, H), x = c.getContext('2d'); x.font = '92px U'; x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = col; x.globalAlpha = 0.85; x.fillText(t, W / 2, 170); x.globalAlpha = 1;
       x.globalCompositeOperation = 'destination-out'; seed = 201 + k; for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(0,0,0,${R() * 0.6})`; x.fillRect(R() * W, R() * H, 2 + R() * 6, 2 + R() * 6); } put('chalk_' + k, c); });
     return out;
