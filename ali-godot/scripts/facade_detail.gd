@@ -10,6 +10,7 @@ const FLOOR := 3.5
 const WW := 4.0 * 124.0 / 256.0
 
 var parts := {}   # part name -> Array of [Transform3D, Color]
+var game_W
 var lamps := {}   # 4 m grid cell -> lamp positions (keep balconies and AC units clear of lamp posts)
 
 var road_segs: Array = []
@@ -41,7 +42,8 @@ func _add(part: String, t: Transform3D, c: Color = Color.WHITE) -> void:
 		parts[key] = []
 	parts[key].append([t, c])
 
-func build(parent: Node3D, quality: int) -> void:
+func build(parent: Node3D, quality: int, world = null) -> void:
+	game_W = world
 	var d = U.load_json("res://assets/data/facades.json")
 	if d == null:
 		return
@@ -120,6 +122,11 @@ func _wall(o: Vector3, u: Vector3, n: Vector3, length: float, y: float, h: float
 			if door:
 				var dep := 0.45 if ground else 0.95   # ground floor: a shallow French-balcony ledge
 				put.call("slab", sc, 0.0, wy0 - 0.12, Vector3(WW + 0.3, 0.12, dep))
+				if ground:   # a ground-floor ledge is something you bump into
+					var lc: Vector3 = o + u * sc + n * (dep / 2.0)
+					var hx: float = absf(u.x) * (WW + 0.3) / 2.0 + absf(n.x) * dep / 2.0
+					var hz: float = absf(u.z) * (WW + 0.3) / 2.0 + absf(n.z) * dep / 2.0
+					game_W.add(["b", lc.x - hx, lc.x + hx, lc.z - hz, lc.z + hz, "rail"])
 				put.call("railing", sc, dep - 0.06, wy0, Vector3(WW + 0.22, 0.95, 0.03))
 				for sd in [-1.0, 1.0]:
 					put.call("railing", sc + sd * (WW + 0.2) / 2.0, 0.02, wy0, Vector3(0.03, 0.95, dep - 0.06))

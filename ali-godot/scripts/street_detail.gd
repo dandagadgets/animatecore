@@ -174,6 +174,8 @@ func _p_tyres(st: SurfaceTool) -> void:
 
 func _put(name: String, x: float, z: float, y: float = 0.0, yaw: float = 0.0, s: float = 1.0) -> void:
 	props[name]["xf"].append(Transform3D(Basis.from_euler(Vector3(0, yaw, 0)).scaled(Vector3(s, s, s)), Vector3(x, y, z)))
+	if PROP_FOOT.has(name) and y < 0.5:   # props standing on the ground are solid
+		W.add_circle(x, z, PROP_FOOT[name] * s * 0.42, "prop")
 
 const PROP_FOOT := {"chair": 0.75, "crates": 0.9, "cylinder": 0.55, "trash": 0.7, "cooler": 0.75, "generator": 1.0, "drum": 0.75,
 	"bricks": 1.0, "cart": 1.6, "pots": 0.9, "tyres": 0.9}

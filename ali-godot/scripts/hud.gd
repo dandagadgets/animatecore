@@ -147,16 +147,24 @@ func button(text: String, primary: bool = true) -> Button:
 	b.add_theme_font_size_override("font_size", 26 if primary else 21)
 	var n := box(YELLOW if primary else Color(1, 1, 1, 0.06), Color(0, 0, 0, 0) if primary else Color(1, 1, 1, 0.45), 14, 0 if primary else 2, 8)
 	n.shadow_size = 0
+	# hover / keyboard focus = yellow highlight, on whichever button it is (never stuck on one)
 	var h := n.duplicate() as StyleBoxFlat
-	h.bg_color = Color("ffd84d") if primary else Color(1, 1, 1, 0.16)
+	h.bg_color = Color("ffd84d") if primary else YELLOW
+	h.border_color = Color(0, 0, 0, 0)
 	var p := n.duplicate() as StyleBoxFlat
-	p.bg_color = Color("e6b800") if primary else Color(1, 1, 1, 0.24)
+	p.bg_color = Color("e6b800")
+	var dis := n.duplicate() as StyleBoxFlat
+	dis.bg_color = Color(1, 1, 1, 0.03)
 	b.add_theme_stylebox_override("normal", n)
 	b.add_theme_stylebox_override("hover", h)
 	b.add_theme_stylebox_override("pressed", p)
 	b.add_theme_stylebox_override("focus", h)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, INK if primary else CREAM)
+	b.add_theme_stylebox_override("disabled", dis)
+	b.add_theme_color_override("font_color", INK if primary else CREAM)
+	b.add_theme_color_override("font_disabled_color", Color(CREAM, 0.45))
+	for k in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, INK)
+	b.mouse_entered.connect(b.grab_focus)   # mouse and keyboard share one highlight
 	return b
 
 func stripes() -> HBoxContainer:
@@ -294,7 +302,7 @@ func _build_hud() -> void:
 	var pill_style := box(Color(0, 0, 0, 0.55), Color(0, 0, 0, 0), 14, 0, 6)
 	pill_style.shadow_size = 0
 	var keys_pill := panel(pill_style)
-	keys_pill.add_child(label("M  naqsha   ·   Esc  ruko", 16, CREAM, f_med, 0))
+	keys_pill.add_child(label("M: Map   ·   Esc: Pause", 16, CREAM, f_med, 0))
 	anchor(keys_pill, 1.0, 0.0, -20, 236)
 	hud.add_child(keys_pill)
 	# cricket
@@ -405,9 +413,9 @@ func _build_title(root: Control) -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 8)
 	col.add_child(sp)
-	b_play = button("Khelo  ·  Play")
-	b_new = button("Naya khel  ·  New game", false)
-	var b_quit := button("Bahar  ·  Quit", false)
+	b_play = button("Khelo · Play")
+	b_new = button("Naya khel · New game", false)
+	var b_quit := button("Bahar jao · Quit", false)
 	var b_cred := button("Credits", false)
 	b_cred.pressed.connect(show_credits)
 	for b in [b_play, b_new, b_cred, b_quit]:
@@ -419,7 +427,7 @@ func _build_title(root: Control) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)
-	for row in [["WASD", "chalo · move"], ["Mouse", "dekho · look"], ["Shift", "bhaago · run"], ["E", "baat, gaari · talk, drive"], ["Space", "jump · brake · shot"], ["Q / Click", "mukka · punch"], ["H", "horn"], ["M", "naqsha · map"], ["Esc", "ruko · pause"]]:
+	for row in [["WASD", "Chalo · Move"], ["Mouse", "Dekho · Look"], ["Shift", "Bhaago · Run"], ["E", "Baat, gaari · Talk, drive"], ["Space", "Jump · Brake · Shot"], ["Q / Click", "Mukka · Punch"], ["H", "Horn"], ["M", "Naqsha · Map"], ["Esc", "Ruko · Pause"]]:
 		var hb := HBoxContainer.new()
 		hb.add_theme_constant_override("separation", 8)
 		var kp := panel(box(CREAM, Color(0, 0, 0, 0), 6, 0, 2))
@@ -430,7 +438,7 @@ func _build_title(root: Control) -> void:
 	var gc := CenterContainer.new()
 	gc.add_child(grid)
 	col.add_child(gc)
-	col.add_child(label("Controller bhi chalta hai  ·  Gamepads work too", 15, Color(CREAM, 0.65), f_med))
+	col.add_child(label("Controller bhi chalta hai · Gamepads work too", 15, Color(CREAM, 0.65), f_med))
 	vb.add_child(stripes())
 	title.visible = false
 	root.add_child(title)
@@ -441,7 +449,7 @@ func _on_dialog_input(e: InputEvent) -> void:
 
 func show_title(has_save: bool) -> void:
 	title.visible = true
-	b_play.text = "Jaari rakho  ·  Continue" if has_save else "Khelo  ·  Play"
+	b_play.text = "Jaari rakho  ·  Continue" if has_save else "Khelo · Play"
 	b_new.visible = has_save
 	b_play.grab_focus()
 
@@ -461,15 +469,15 @@ func _build_pause(root: Control) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	card.add_child(col)
-	var h := label("Ruko zara", 44, YELLOW, f_xbold)
+	var h := label("Ruko zara · Paused", 40, YELLOW, f_xbold)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(h)
-	var b_res := button("Wapas khelo  ·  Resume")
+	var b_res := button("Wapas khelo · Resume", false)
 	var b_gfx := button("", false)
 	var b_mus := button("", false)
 	var b_snd := button("", false)
-	var b_ng := button("Naya khel  ·  New game", false)
-	var b_q := button("Bahar  ·  Quit", false)
+	var b_ng := button("Naya khel · New game", false)
+	var b_q := button("Bahar jao · Quit", false)
 	var b_cr := button("Credits", false)
 	b_cr.pressed.connect(show_credits)
 	for b in [b_res, b_gfx, b_mus, b_snd, b_ng, b_cr, b_q]:
@@ -478,7 +486,7 @@ func _build_pause(root: Control) -> void:
 	var refresh := func():
 		b_gfx.text = "Graphics: %s" % names[game.quality]
 		b_mus.text = "Music: %s" % ("On" if game.audio.music_on else "Off")
-		b_snd.text = "Awaaz · Sound: %s" % ("On" if game.audio.sound_on else "Off")
+		b_snd.text = "Sound: %s" % ("On" if game.audio.sound_on else "Off")
 	pause_ui.set_meta("refresh", refresh)
 	var on_gfx := func():
 		game.set_quality((game.quality + 1) % 4)
@@ -494,7 +502,7 @@ func _build_pause(root: Control) -> void:
 			game.new_game()
 			toggle_pause()
 		else:
-			b_ng.text = "Pakka? Sab mit jaye ga · Click again"
+			b_ng.text = "Pakka? Sab mit jaye ga · Click again to confirm"
 	var on_quit := func():
 		game.save()
 		game.get_tree().quit()
@@ -505,6 +513,7 @@ func _build_pause(root: Control) -> void:
 	b_ng.pressed.connect(on_new)
 	b_q.pressed.connect(on_quit)
 	pause_ui.set_meta("newbtn", b_ng)
+	pause_ui.set_meta("first", b_res)
 	pause_ui.visible = false
 	root.add_child(pause_ui)
 
@@ -575,7 +584,7 @@ func _build_menu(root: Control) -> void:
 	menu_list = VBoxContainer.new()
 	menu_list.add_theme_constant_override("separation", 6)
 	col.add_child(menu_list)
-	var foot := label("1-9 chuno · pick     Esc band karo · close", 15, Color(CREAM, 0.75), f_med)
+	var foot := label("1-9: Chunein · Pick   ·   Esc: Band karein · Close", 15, Color(CREAM, 0.75), f_med)
 	col.add_child(foot)
 	menu_ui.add_child(card)
 	menu_ui.visible = false
@@ -630,7 +639,8 @@ func toggle_pause() -> void:
 	pause_ui.visible = pause_open
 	if pause_open:
 		(pause_ui.get_meta("refresh") as Callable).call()
-		(pause_ui.get_meta("newbtn") as Button).text = "Naya khel  ·  New game"
+		(pause_ui.get_meta("first") as Button).grab_focus()
+		(pause_ui.get_meta("newbtn") as Button).text = "Naya khel · New game"
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -779,8 +789,9 @@ func update(dt: float) -> void:
 	if v != null:
 		speed_lbl.text = "%d" % roundi(absf(v.speed) * 3.6)
 	if obj != null:
-		var px: float = v.x if v != null else g.player.x
-		var pz: float = v.z if v != null else g.player.z
+		var mp: Vector2 = g.map_pos()
+		var px: float = mp.x
+		var pz: float = mp.y
 		var dx: float = obj["x"] - px
 		var dz: float = obj["z"] - pz
 		var yaw: float = g.cam_yaw
@@ -848,8 +859,9 @@ class MiniMapView:
 		if g == null or g.player == null:
 			return
 		var v = g.player.vehicle
-		var px: float = v.x if v != null else g.player.x
-		var pz: float = v.z if v != null else g.player.z
+		var mp: Vector2 = g.map_pos()   # the street door's position while Ali is inside a building
+		var px: float = mp.x
+		var pz: float = mp.y
 		var c := size / 2
 		var zoom := 0.36 if v != null else 0.55
 		var yaw: float = g.cam_yaw
@@ -864,7 +876,7 @@ class MiniMapView:
 			var dx: float = (ic["x"] - px) * sc
 			var dy: float = (ic["z"] - pz) * sc
 			var p := Vector2(dx * cs - dy * sn, dx * sn + dy * cs)
-			var lim := c.x - 12
+			var lim := c.x - 18   # icons (radius 11) sit just inside the border ring
 			if p.length() > lim:
 				if not ic.get("pin", false):
 					continue
@@ -879,7 +891,7 @@ class MiniMapView:
 		draw_colored_polygon(poly, Color.WHITE)
 		poly.append(poly[0])
 		draw_polyline(poly, Color("01411c"), 2.0, true)
-		var npos := c + Vector2(sin(rot), -cos(rot)) * (c.x - 12)
+		var npos := c + Vector2(sin(rot), -cos(rot)) * (c.x - 18)
 		draw_string(hud.f_xbold, npos + Vector2(-6, 7), "N", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, Color("01411c"))
 
 class BigMapView:
@@ -912,7 +924,8 @@ class BigMapView:
 			hud.draw_icon(self, P.call(ic["x"], ic["z"]), ic, 1.25)
 		var g = hud.game
 		var v = g.player.vehicle
-		var pp: Vector2 = P.call(v.x if v != null else g.player.x, v.z if v != null else g.player.z)
+		var mpos: Vector2 = g.map_pos()
+		var pp: Vector2 = P.call(mpos.x, mpos.y)
 		var h: float = v.heading if v != null else g.player.heading
 		var tr := Transform2D(PI - h, pp)
 		var poly := PackedVector2Array()
@@ -921,7 +934,7 @@ class BigMapView:
 		draw_colored_polygon(poly, Color.WHITE)
 		poly.append(poly[0])
 		draw_polyline(poly, Color("e6007e"), 3.0, true)
-		draw_string(hud.f_bold, Vector2(0, size.y - 30), "Lahore ka naqsha  ·  M ya click se band karo", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("fff7e6"))
+		draw_string(hud.f_bold, Vector2(0, size.y - 30), "Lahore ka naqsha · M ya click se band karein", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("fff7e6"))
 
 func icons() -> Array:
 	var out: Array = []

@@ -7,7 +7,7 @@ extends RefCounted
 const ORIGIN := Vector3(2000.0, 0.0, 2000.0)
 const ROOM := Vector3(9.0, 3.3, 7.0)
 const KINDS := ["ghar", "dukaan", "bethak", "ghar2"]
-const NAMES := {"ghar": "Ghar · Home", "dukaan": "Dukaan · Shop", "bethak": "Bethak · Sitting room", "ghar2": "Ghar · Home"}
+const NAMES := {"ghar": "Ghar", "dukaan": "Dukaan", "bethak": "Bethak", "ghar2": "Ghar"}
 
 var game
 var W
@@ -273,7 +273,7 @@ func interactions() -> Array:
 			for di in grid.get(key + Vector2i(dx, dz), []):
 				var dd: Array = doors[di]
 				var dp: Vector2 = dd[0]
-				out.append({"x": dp.x, "z": dp.y, "r": 2.2, "label": "Andar jao · %s" % NAMES[KINDS[dd[2]]], "act": enter.bind(di), "veh": false})
+				out.append({"x": dp.x, "z": dp.y, "r": 2.2, "label": "Andar jao · Go inside · %s" % NAMES[KINDS[dd[2]]], "act": enter.bind(di), "veh": false})
 	return out
 
 func enter(di: int) -> void:

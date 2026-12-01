@@ -1,6 +1,16 @@
 // Export the browser game's generated city, characters and vehicles to glTF + JSON for the Godot version.
 const L = require('./web_harness.js'); const fs = require('fs'); const path = require('path');
 const OUT = '/home/user/animatecore/ali-godot/assets';
+const worldData = p => p.evaluate(() => {
+    const W = World, r = v => Math.round(v * 100) / 100;
+    const col = W.colliders.map(c => c.t === 'b' ? ['b', r(c.minX), r(c.maxX), r(c.minZ), r(c.maxZ), c.tag || ''] : ['c', r(c.x), r(c.z), r(c.r), c.tag || '']);
+    const pl = {}; for (const k in W.places) { const q = W.places[k]; pl[k] = Object.assign({}, q); }
+    const parked = []; for (const v of Vehicles.list) if (!v.traffic) parked.push({ type: v.type, x: r(v.x), z: r(v.z), h: r(v.heading) });
+    const wires = W.wires.map(w => w.map(r));
+    return JSON.stringify({ colliders: col, walkSegs: W.walkSegs.map(s => s.map(r)), roadSegs: W.roadSegs.map(s => s.map(r)), nodes: W.nodes.map(n => ({ x: n.x, z: n.z, out: n.out })),
+      places: pl, kiteSpots: Kites.pickups.map(k => [r(k.x), r(k.z)]), lamps: W.lamps.map(l => l.map(r)), pigeonSpots: W.pigeonSpots, dhabaSeats: W.dhabaSeats, windowSpots: W.windowSpots,
+      homeDoor: W.homeDoor, minarTop: W.minarTop, roofTops: (W.roofTops || []).map(t => t.map(r)), wires, parked, bounds: W.BOUNDS, cricket: { BX: Cricket.BX, Z: Cricket.Z } });
+  });
 (async () => {
   const { b, p } = await L.open({ viewport: { width: 400, height: 300 } });
   await p.addScriptTag({ type: 'module', content: "import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'; window.GLTFExporter = GLTFExporter; window.__gx = 1;" });
@@ -26,7 +36,7 @@ const OUT = '/home/user/animatecore/ali-godot/assets';
   // building boxes and the facade texture's window layout, for the 3D window details built in Godot
   const fac = await p.evaluate(() => JSON.stringify({ facades: (GeoBuilder.facades || []).map(f => f.map(v => +(+v).toFixed(3))), cells: Gfx.facadeCells }));
   fs.writeFileSync(path.join(OUT, 'data/facades.json'), fac); console.log('wrote data/facades.json', fac.length);
-  if (process.env.ONLY_CITY) { await b.close(); return; }
+  if (process.env.ONLY_CITY) { fs.writeFileSync(OUT + '/data/world.json', await worldData(p)); console.log('wrote world.json'); await b.close(); return; }
   // 2) tree species geometries (as single meshes) + instances
   const trees = await p.evaluate(async () => {
     const out = {}; const pairs = World.treeMeshes;
@@ -77,16 +87,7 @@ const OUT = '/home/user/animatecore/ali-godot/assets';
     save('models/people/' + name + '.glb', r.b64); cmeta.push({ name, kid: r.kid, female: r.female, old: r.old });
   }
   // 5) world data
-  const data = await p.evaluate(() => {
-    const W = World, r = v => Math.round(v * 100) / 100;
-    const col = W.colliders.map(c => c.t === 'b' ? ['b', r(c.minX), r(c.maxX), r(c.minZ), r(c.maxZ), c.tag || ''] : ['c', r(c.x), r(c.z), r(c.r), c.tag || '']);
-    const pl = {}; for (const k in W.places) { const q = W.places[k]; pl[k] = Object.assign({}, q); }
-    const parked = []; for (const v of Vehicles.list) if (!v.traffic) parked.push({ type: v.type, x: r(v.x), z: r(v.z), h: r(v.heading) });
-    const wires = W.wires.map(w => w.map(r));
-    return JSON.stringify({ colliders: col, walkSegs: W.walkSegs.map(s => s.map(r)), roadSegs: W.roadSegs.map(s => s.map(r)), nodes: W.nodes.map(n => ({ x: n.x, z: n.z, out: n.out })),
-      places: pl, kiteSpots: Kites.pickups.map(k => [r(k.x), r(k.z)]), lamps: W.lamps.map(l => l.map(r)), pigeonSpots: W.pigeonSpots, dhabaSeats: W.dhabaSeats, windowSpots: W.windowSpots,
-      homeDoor: W.homeDoor, minarTop: W.minarTop, roofTops: (W.roofTops || []).map(t => t.map(r)), wires, parked, bounds: W.BOUNDS, cricket: { BX: Cricket.BX, Z: Cricket.Z } });
-  });
+  const data = await worldData(p);
   fs.mkdirSync(OUT + '/data', { recursive: true });
   fs.writeFileSync(OUT + '/data/world.json', data); console.log('wrote world.json', (data.length / 1e6).toFixed(2) + 'MB');
   fs.writeFileSync(OUT + '/data/models.json', JSON.stringify({ vehicles: vnames, people: cmeta }));

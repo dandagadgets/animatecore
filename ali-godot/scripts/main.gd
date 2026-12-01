@@ -2,7 +2,7 @@ extends Node3D
 ## ALI - game hub: player, camera, input, interactions, saving, title/pause flow and test hooks.
 
 const KAMEEZ_COUNT := 9
-const DAY_SECONDS := 2160.0  # one game day = 36 real minutes, so light changes slowly
+const DAY_SECONDS := 5760.0  # one game day = 96 real minutes (15 game minutes per real minute)
 const SAVE_PATH := "user://ali_save.json"
 
 class Player:
@@ -61,6 +61,8 @@ func _ready() -> void:
 	W.load_from("res://assets/data/world.json")
 	# mosques are places of worship: their gates are closed to the player and to vehicles
 	W.add(["b", -155.0, -150.5, -156.0, -140.0, "mosque"])
+	for l in W.data["lamps"]:   # street lamp poles are solid
+		W.add_circle(float(l[0]), float(l[1]), 0.2, "lamp")
 	models_json = U.load_json("res://assets/data/models.json")
 	quality = int(args.get("q", "2"))
 	Person.use_hd = not args.has("nohd")
@@ -84,7 +86,7 @@ func _ready() -> void:
 		weather.cloud = 1.0 if args["weather"] in ["rain", "smog"] else 0.0
 		weather.smog = 1.0 if args["weather"] == "smog" else 0.0
 	detail.build(self, W, weather, models_json)
-	facades.build(self, quality)
+	facades.build(self, quality, W)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -141,6 +143,8 @@ func _ready() -> void:
 		hud.hud.visible = false
 	if args.has("credits"):
 		hud.show_credits()
+	if args.has("pausemenu"):
+		hud.toggle_pause()
 
 func _setup_input() -> void:
 	var keys := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT], "jump": [KEY_SPACE], "act": [KEY_E, KEY_F, KEY_ENTER], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "punch": [KEY_Q]}
@@ -223,10 +227,16 @@ func set_quality(q: int) -> void:
 	dn.apply_quality(q)
 	vfx.apply_quality(q)
 	weather.apply_quality(q)
+	# Low / Medium / High / Ultra: render scale, anti-aliasing, shadow and AO quality, detail distance
 	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 or q == 2 else Viewport.MSAA_2X
-	vp.scaling_3d_scale = 0.75 if q == 0 else 1.0
+	vp.scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][q]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q <= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = q == 3
+	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 0.5][q]
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][q], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][q], q <= 1, 0.5, 2, 50.0, 300.0)
 
 func title_play(fresh: bool) -> void:
 	if mode != "title":
@@ -242,8 +252,8 @@ func title_play(fresh: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not missions.done.get("naan", false):
 		if Missions.ENABLED:
-			missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jao", "Ammi is calling you, go home")
-	hud.toast("Lahore mein khush aamdeed!", "WASD chalo · Shift bhaago · E baat karo / gaari · Q mukka · M naqsha", Color("ffcc00"), 5.0)
+			missions.set_objective(W.place("home"), "Ammi bula rahi hain, ghar jaein", "Ammi is calling you, go home")
+	hud.toast("Lahore mein khush aamdeed!", "WASD: Chalo · Shift: Bhaago · E: Baat / Gaari · Q: Mukka · M: Naqsha", Color("ffcc00"), 5.0)
 
 func add_money(n: int) -> void:
 	money = maxi(0, money + n)
@@ -306,23 +316,23 @@ func interactions() -> Array:
 	out.append_array(interiors.interactions())
 	var P := W.places
 	var dh: Dictionary = P["dhaba"]
-	out.append({"x": dh["x"], "z": dh["z"], "r": 3.0, "label": "Chai piyo (Rs 30)", "act": buy.bind(30, "chai"), "veh": false})
+	out.append({"x": dh["x"], "z": dh["z"], "r": 3.0, "label": "Chai piyo · Have tea · Rs 30", "act": buy.bind(30, "chai"), "veh": false})
 	var dz: Dictionary = P["darzi"]
-	out.append({"x": dz["x"], "z": dz["z"], "r": 3.0, "label": "Naya jora silwao (Rs 150)", "act": buy.bind(150, "darzi"), "veh": false})
+	out.append({"x": dz["x"], "z": dz["z"], "r": 3.0, "label": "Naya jora silwao · New outfit · Rs 150", "act": buy.bind(150, "darzi"), "veh": false})
 	var mn: Dictionary = P["minar"]
-	out.append({"x": mn["x"], "z": mn["z"], "r": 4.0, "label": "Minar ke upar jao (Rs 50)", "act": buy.bind(50, "minar"), "veh": false})
+	out.append({"x": mn["x"], "z": mn["z"], "r": 4.0, "label": "Minar ke upar jao · Go up the Minar · Rs 50", "act": buy.bind(50, "minar"), "veh": false})
 	if player.vehicle == null:
 		for v in vehicles.list:
 			if not v.traffic and not v.occupied:
 				var d := U.dist(v.x, v.z, player.x, player.z)
 				if d < v.def["len"] / 2.0 + 1.6:
-					var nm := "Rickshaw chalao" if v.type == "rickshaw" else ("Motorcycle chalao" if v.type == "bike" else "Gaari chalao")
+					var nm := "Rickshaw chalao · Drive" if v.type == "rickshaw" else ("Motorcycle chalao · Ride" if v.type == "bike" else "Gaari chalao · Drive")
 					out.append({"x": v.x, "z": v.z, "r": 99.0, "label": nm, "act": enter_vehicle.bind(v), "veh": false, "d": d - 1.0})
 	return out
 
 func buy(cost: int, what: String) -> void:
 	if money < cost:
-		hud.toast("Paise kam hain!", "Not enough rupees: kuch kamao pehle", Color("d7263d"))
+		hud.toast("Paise kam hain!", "Kuch kamao pehle · Not enough rupees", Color("d7263d"))
 		return
 	add_money(-cost)
 	if what == "chai":
@@ -353,7 +363,7 @@ func pick_interaction():
 		if d < r and d < bd:
 			bd = d; best = c
 	if best == null and v != null and absf(v.speed) < 5.0:
-		best = {"label": "Utro", "act": exit_vehicle.bind(false)}
+		best = {"label": "Utro · Get out", "act": exit_vehicle.bind(false)}
 	return best
 
 func action() -> void:
@@ -368,6 +378,13 @@ func action() -> void:
 	var c = pick_interaction()
 	if c != null:
 		(c["act"] as Callable).call()
+
+## Where Ali is on the city map (inside a building: the street door he came in by).
+func map_pos() -> Vector2:
+	if interiors.inside:
+		return Vector2(interiors.back_to.x, interiors.back_to.y)
+	var v = player.vehicle
+	return Vector2(v.x, v.z) if v != null else Vector2(player.x, player.z)
 
 var punch_cool := 0.0
 
@@ -543,7 +560,8 @@ func _update_foot(dt: float) -> void:
 	var c := W.collide(p.x + p.vx * dt, p.z + p.vz * dt, 0.35)
 	p.x = c[0]; p.z = c[1]
 	for v in vehicles.list:
-		if not v.traffic and not v.occupied and absf(v.x - p.x) < 6.0 and absf(v.z - p.z) < 6.0:
+		# every vehicle is solid to Ali: parked, display cars and moving traffic alike
+		if v != p.vehicle and absf(v.x - p.x) < 6.0 and absf(v.z - p.z) < 6.0:
 			for a in v.circ:
 				var ddx: float = p.x - a.x
 				var ddz: float = p.z - a.y

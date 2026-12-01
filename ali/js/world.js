@@ -568,7 +568,8 @@ World.fillBlock = function (x0, x1, z0, z1, style) {
   const c = this.city, d = this.det, f = this.flat;
   const inset = 3.5; x0 += inset; x1 -= inset; z0 += inset; z1 -= inset;
   if (style === 'fields') {
-    for (let z = z0; z < z1; z += 30) for (let x = x0; x < x1; x += 30) f.box(x + 14, 0.02, z + 14, 27, 0.06, 27, U.pick(['#86a84a', '#a3b85a', '#c8b65a', '#7c9b43']));
+    // one continuous field (patches overlap, colours close together) so there are no hard rectangular seams
+    for (let z = z0; z < z1; z += 30) for (let x = x0; x < x1; x += 30) f.box(x + 15, 0.02, z + 15, 30.6, 0.06, 30.6, U.pick(['#86a84a', '#8aa94c', '#84a548', '#8ea84f']));
     for (let i = 0; i < 20; i++) this.trees.push([U.rand(x0, x1), U.rand(z0, z1), U.rand(1, 1.6)]);
     return;
   }
@@ -593,8 +594,12 @@ World.fillBlock = function (x0, x1, z0, z1, style) {
         d.box(cx, h, cz, bw + 0.4, 0.5, bd + 0.4, '#fbf8f2');
         // boundary wall with a gap
         const W2 = r.horiz ? w - 1 : dep - 1, D2 = r.horiz ? dep - 1 : w - 1;
-        d.box(cx, 0, cz - D2 / 2, W2, 1.6, 0.3, '#d8cbb5'); d.box(cx, 0, cz + D2 / 2, W2, 1.6, 0.3, '#d8cbb5');
-        d.box(cx - W2 / 2, 0, cz, 0.3, 1.6, D2, '#d8cbb5'); d.box(cx + W2 / 2, 0, cz, 0.3, 1.6, D2, '#d8cbb5');
+        // solid walls, with a 3 m gate in the middle of the side facing the street
+        const wallSeg = (x0, x1, z0, z1) => { const w_ = Math.max(x1 - x0, 0.3), d_ = Math.max(z1 - z0, 0.3); d.box((x0 + x1) / 2, 0, (z0 + z1) / 2, w_, 1.6, d_, '#d8cbb5'); this.addBox(Math.min(x0, x1) - 0.15 * (w_ === 0.3), Math.max(x0, x1) + 0.15 * (w_ === 0.3), Math.min(z0, z1) - 0.15 * (d_ === 0.3), Math.max(z0, z1) + 0.15 * (d_ === 0.3), 'wall'); };
+        const xa = cx - W2 / 2, xb = cx + W2 / 2, za = cz - D2 / 2, zb = cz + D2 / 2, G = 1.5;
+        const roadZ = r.horiz ? (r.dir < 0 ? za : zb) : null, roadX = r.horiz ? null : (r.dir < 0 ? xa : xb);
+        for (const zz of [za, zb]) { if (zz === roadZ) { wallSeg(xa, cx - G, zz, zz); wallSeg(cx + G, xb, zz, zz); } else wallSeg(xa, xb, zz, zz); }
+        for (const xx of [xa, xb]) { if (xx === roadX) { wallSeg(xx, xx, za, cz - G); wallSeg(xx, xx, cz + G, zb); } else wallSeg(xx, xx, za, zb); }
         this.trees.push([cx + (r.horiz ? w / 2 - 2.5 : 0), cz + (r.horiz ? 0 : w / 2 - 2.5), U.rand(1, 1.3)]);
         t += w + 1;
         continue;

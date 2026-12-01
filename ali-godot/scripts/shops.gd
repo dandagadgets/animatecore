@@ -137,8 +137,8 @@ func _build_garage(root: Node3D) -> void:
 # ---------------- interactions ----------------
 func interactions() -> Array:
 	var out: Array = []
-	out.append({"x": SHOWROOM.x, "z": SHOWROOM.z + 3.0, "r": 6.0, "label": "Sitara Motors: gaari khareedo", "act": open_showroom, "veh": false})
-	out.append({"x": GARAGE.x, "z": GARAGE.z, "r": 7.0, "label": "Ustad Pappu Garage: gaari tune karo", "act": open_garage, "veh": true})
+	out.append({"x": SHOWROOM.x, "z": SHOWROOM.z + 3.0, "r": 6.0, "label": "Gaari khareedo · Buy a vehicle", "act": open_showroom, "veh": false})
+	out.append({"x": GARAGE.x, "z": GARAGE.z, "r": 7.0, "label": "Gaari tune karao · Garage", "act": open_garage, "veh": true})
 	return out
 
 func _name(model: String) -> String:
@@ -163,7 +163,7 @@ func open_showroom() -> void:
 
 func buy(model: String, price: int) -> void:
 	if game.money < price:
-		game.hud.toast("Paise kam hain!", "Not enough rupees: kuch kamao pehle", Color("d7263d"))
+		game.hud.toast("Paise kam hain!", "Kuch kamao pehle · Not enough rupees", Color("d7263d"))
 		return
 	game.add_money(-price)
 	var spot := Vector2(SHOWROOM.x - 8.0 + 4.0 * (owned.size() % 5), SHOWROOM.z + 4.5)
@@ -225,7 +225,7 @@ func upgrade(v, k: String) -> void:
 	var lv := int(o["upg"].get(k, 0))
 	var price := int(UPGRADES[k]["price"][lv])
 	if game.money < price:
-		game.hud.toast("Paise kam hain!", "Not enough rupees", Color("d7263d"))
+		game.hud.toast("Paise kam hain!", "Kuch kamao pehle · Not enough rupees", Color("d7263d"))
 		return
 	game.add_money(-price)
 	o["upg"][k] = lv + 1
@@ -243,7 +243,7 @@ func open_paint(v) -> void:
 
 func paint(v, hex: String) -> void:
 	if game.money < PAINT_PRICE:
-		game.hud.toast("Paise kam hain!", "Not enough rupees", Color("d7263d"))
+		game.hud.toast("Paise kam hain!", "Kuch kamao pehle · Not enough rupees", Color("d7263d"))
 		return
 	game.add_money(-PAINT_PRICE)
 	var o: Dictionary = v.get_meta("owned")
