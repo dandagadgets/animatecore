@@ -222,18 +222,39 @@ def finish(path):
     return o
 
 # ------------------------------------------------------------------ car: compact four-door sedan
-def build_car(paint):
+# Body styles (all original designs, no real makes or badges):
+#   sedan   - compact four-door saloon
+#   mini    - "Rangeela 800": small, boxy, upright 800cc four-door of the kind that fills Pakistani streets
+#   hatch   - "Chirya 660": tall little five-door hatchback
+STYLES = {
+    "sedan": {"L": 3.8, "W": 1.7, "hood": (0.68, 0.94), "boot": (0.95, 0.87), "ws": (0.29, 0.47), "rf": (0.72, 0.88), "rh": 1.42,
+              "wy": 1.22, "wr": 0.3, "B": 0.585, "A": 0.35, "C": 0.79, "hatch": False},
+    "mini": {"L": 3.3, "W": 1.42, "hood": (0.66, 0.86), "boot": (0.88, 0.84), "ws": (0.27, 0.42), "rf": (0.75, 0.86), "rh": 1.37,
+             "wy": 1.0, "wr": 0.26, "B": 0.575, "A": 0.31, "C": 0.78, "hatch": False},
+    "hatch": {"L": 3.4, "W": 1.5, "hood": (0.68, 0.9), "boot": (0.93, 0.9), "ws": (0.29, 0.45), "rf": (0.88, 0.985), "rh": 1.46,
+              "wy": 1.08, "wr": 0.27, "B": 0.6, "A": 0.33, "C": 0.85, "hatch": True},
+}
+
+def build_car(paint, style="sedan"):
     M = std_mats(paint)
-    L, Wd = 3.8, 1.7
+    S = STYLES[style]
+    L, Wd = S["L"], S["W"]
+    kx, ky = Wd / 1.7, L / 3.8   # accessory positions scale with the body
+    h0, h1 = S["hood"]
+    b0, b1 = S["boot"]
+    ws0, ws1 = S["ws"]
+    rf0, rf1 = S["rf"]
+    rh = S["rh"]
     def zb(s):   # beltline / hood / boot height
-        if s < 0.3: return 0.68 + 0.26 * (s / 0.3) ** 0.5
-        if s > 0.8: return 0.95 - 0.08 * ((s - 0.8) / 0.2) ** 1.5
-        return 0.94 + 0.01 * s
+        if s < ws0 + 0.01: return h0 + (h1 - h0) * (s / (ws0 + 0.01)) ** 0.5
+        if s > 0.8: return b0 - (b0 - b1) * ((s - 0.8) / 0.2) ** 1.5
+        return h1 + (b0 - h1) * (s - ws0) / (0.8 - ws0)
     def roof(s):
-        if s < 0.29 or s > 0.88: return None
-        if s < 0.47: return 0.94 + (1.42 - 0.94) * ((s - 0.29) / 0.18) ** 0.85
-        if s < 0.72: return 1.42 - 0.03 * (s - 0.47) / 0.25
-        return 1.39 - (1.39 - 0.96) * ((s - 0.72) / 0.16) ** 1.2
+        if s < ws0 or s > rf1: return None
+        if s < ws1: return h1 + (rh - h1) * ((s - ws0) / (ws1 - ws0)) ** 0.85
+        if s < rf0: return rh - 0.03 * (s - ws1) / (rf0 - ws1)
+        end = b0 + 0.02 if not S["hatch"] else zb(rf1) + 0.02
+        return rh - 0.03 - (rh - 0.03 - end) * ((s - rf0) / (rf1 - rf0)) ** (1.2 if not S["hatch"] else 2.2)
     def width(s):
         return Wd * (0.8 + 0.2 * math.sin(math.pi * min(1, max(0, s * 1.0))) ** 0.3)
     rings = []
@@ -257,7 +278,8 @@ def build_car(paint):
     sub = body.modifiers.new("sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2
     apply_all(body)
     # wheel arches
-    wy, wr, wz = 1.22, 0.3, 0.31
+    wy, wr = S["wy"], S["wr"]
+    wz = wr + 0.01
     for yy in (-wy, wy):
         cut = cyl((0, yy, wz), (1, 0, 0), wr + 0.06, Wd + 0.4, M["dark"], 40, "arch")
         PARTS.remove(cut)
@@ -279,72 +301,85 @@ def build_car(paint):
             continue
         side = abs(p.normal.x) > 0.55
         if side and c.z < r - 0.03:
-            pillar = s < 0.35 or abs(s - 0.585) < 0.022 or s > 0.79
+            pillar = s < S["A"] or abs(s - S["B"]) < 0.022 or s > S["C"]
             if not pillar:
                 p.material_index = gi
-        elif p.normal.y < -0.25 and 0.3 < s < 0.47 and abs(c.x) < Wd / 2 - 0.2:
+        elif p.normal.y < -0.25 and ws0 + 0.01 < s < ws1 and abs(c.x) < Wd / 2 - 0.2 * kx:
             p.material_index = gi
-        elif p.normal.y > 0.25 and 0.73 < s < 0.87 and abs(c.x) < Wd / 2 - 0.22:
+        elif p.normal.y > 0.25 and rf0 + 0.01 < s < rf1 - 0.01 and abs(c.x) < Wd / 2 - 0.22 * kx:
             p.material_index = gi
     # wheels
     for yy in (-wy, wy):
         for sd in (1, -1):
-            wheel((sd * (Wd / 2 - 0.13), yy, wz), wr, 0.19, M, "car", sd)
+            wheel((sd * (Wd / 2 - 0.13), yy, wz), wr, 0.19 if style == "sedan" else 0.17, M, "car", sd)
     # lights, grille, bumpers, plates: placed on the body surface found by ray casting
     from mathutils.bvhtree import BVHTree
     tree = BVHTree.FromPolygons([v.co.copy() for v in body.data.vertices], [tuple(p.vertices) for p in body.data.polygons])
     def surf(x, z, front=True):
         hit = tree.ray_cast(Vector((x, -5 if front else 5, z)), Vector((0, 1 if front else -1, 0)))
         return hit[0].y if hit[0] is not None else (-L / 2 if front else L / 2)
-    fy, ry = -L / 2, L / 2
+    lz = h0 - 0.06               # headlamp height follows the bonnet
+    tz = b1 - 0.08               # tail lamps under the boot lid / hatch
     for sd in (1, -1):
-        hy = surf(sd * 0.52, 0.62)
-        box((sd * 0.52, hy + 0.01, 0.62), (0.36, 0.06, 0.16), M["chrome"], 0.025, name="bezel")
-        box((sd * 0.52, hy - 0.01, 0.62), (0.32, 0.04, 0.12), M["plastic"], 0.02, name="lampbox")
-        for dx in (-0.075, 0.075):
-            cyl((sd * 0.52 + dx, hy - 0.03, 0.62), (0, 1, 0), 0.052, 0.02, M["chrome"], 20, "reflector")
-            cyl((sd * 0.52 + dx, hy - 0.04, 0.62), (0, 1, 0), 0.044, 0.012, M["glow"], 20, "headlight")
-        box((sd * 0.62, surf(sd * 0.62, 0.48) - 0.01, 0.48), (0.1, 0.05, 0.05), M["amber"], 0.01, name="indicator")
-        ty = surf(sd * 0.55, 0.78, False)
-        box((sd * 0.55, ty - 0.005, 0.78), (0.4, 0.05, 0.16), M["chrome"], 0.02, name="tailbezel")
-        box((sd * 0.6, ty + 0.02, 0.78), (0.26, 0.04, 0.12), M["tail"], 0.015, name="taillight")
-        box((sd * 0.41, ty + 0.02, 0.78), (0.1, 0.04, 0.12), M["amber"], 0.015, name="tailind")
-        box((sd * 0.32, ty + 0.02, 0.78), (0.06, 0.04, 0.12), mat("reverse", (0.9, 0.9, 0.9), 0.1), 0.01, name="reverse")
-        box((sd * (Wd / 2 + 0.08), -0.42, 1.0), (0.14, 0.07, 0.1), M["plastic"], 0.025, name="mirror")
-        box((sd * (Wd / 2 + 0.08), -0.38, 1.0), (0.11, 0.01, 0.075), M["chrome"], name="mirrorglass")
-        tube([Vector((sd * (Wd / 2 - 0.06), -0.45, 0.97)), Vector((sd * (Wd / 2 + 0.03), -0.43, 0.99))], 0.012, M["plastic"], 6, "mirrorarm")
-        for yy in (-0.25, 0.45):
-            box((sd * (Wd / 2 + 0.005), yy, 0.88), (0.02, 0.14, 0.025), M["chrome"], 0.008, name="handle")
+        lx = 0.52 * kx
+        hy = surf(sd * lx, lz)
+        if style == "mini":
+            # square lamps, very much of their era
+            box((sd * lx, hy + 0.01, lz), (0.3, 0.06, 0.18), M["chrome"], 0.02, name="bezel")
+            box((sd * lx, hy - 0.02, lz), (0.26, 0.04, 0.14), M["glow"], 0.02, name="headlight")
+        else:
+            box((sd * lx, hy + 0.01, lz), (0.36 * kx, 0.06, 0.16), M["chrome"], 0.025, name="bezel")
+            box((sd * lx, hy - 0.01, lz), (0.32 * kx, 0.04, 0.12), M["plastic"], 0.02, name="lampbox")
+            for dx in (-0.075 * kx, 0.075 * kx):
+                cyl((sd * lx + dx, hy - 0.03, lz), (0, 1, 0), 0.052, 0.02, M["chrome"], 20, "reflector")
+                cyl((sd * lx + dx, hy - 0.04, lz), (0, 1, 0), 0.044, 0.012, M["glow"], 20, "headlight")
+        box((sd * 0.62 * kx, surf(sd * 0.62 * kx, lz - 0.14) - 0.01, lz - 0.14), (0.1, 0.05, 0.05), M["amber"], 0.01, name="indicator")
+        tlx = 0.55 * kx
+        ty = surf(sd * tlx, tz, False)
+        box((sd * tlx, ty - 0.005, tz), (0.4 * kx, 0.05, 0.16), M["chrome"], 0.02, name="tailbezel")
+        box((sd * (tlx + 0.05 * kx), ty + 0.02, tz), (0.26 * kx, 0.04, 0.12), M["tail"], 0.015, name="taillight")
+        box((sd * (tlx - 0.14 * kx), ty + 0.02, tz), (0.1 * kx, 0.04, 0.12), M["amber"], 0.015, name="tailind")
+        my = -L / 2 + (ws0 + 0.05) * L
+        mz = h1 + 0.06
+        box((sd * (Wd / 2 + 0.08), my, mz), (0.14, 0.07, 0.1), M["plastic"], 0.025, name="mirror")
+        box((sd * (Wd / 2 + 0.08), my + 0.04, mz), (0.11, 0.01, 0.075), M["chrome"], name="mirrorglass")
+        tube([Vector((sd * (Wd / 2 - 0.06), my - 0.03, mz - 0.03)), Vector((sd * (Wd / 2 + 0.03), my - 0.01, mz - 0.01))], 0.012, M["plastic"], 6, "mirrorarm")
+        for yy in (-0.25 * ky, 0.45 * ky):
+            box((sd * (Wd / 2 + 0.005), yy, h1 - 0.06), (0.02, 0.14, 0.025), M["chrome"], 0.008, name="handle")
         # door lines
-        for yy in (-0.43, 0.12, 0.66):
+        for yy in (-0.43 * ky, -L / 2 + S["B"] * L, 0.66 * ky):
             box((sd * (Wd / 2 + 0.003), yy, 0.6), (0.006, 0.006, 0.62), M["dark"], name="seam")
-    gy = surf(0, 0.6)
-    box((0, gy, 0.6), (0.6, 0.05, 0.13), M["plastic"], 0.02, name="grille")
+    gy = surf(0, lz)
+    box((0, gy, lz), (0.6 * kx, 0.05, 0.13), M["plastic"], 0.02, name="grille")
     for k in range(4):
-        box((0, gy - 0.027, 0.555 + k * 0.03), (0.58, 0.01, 0.008), M["chrome"], name="grillebar")
+        box((0, gy - 0.027, lz - 0.045 + k * 0.03), (0.58 * kx, 0.01, 0.008), M["chrome"], name="grillebar")
     by = surf(0, 0.36)
-    box((0, by + 0.02, 0.36), (Wd * 0.9, 0.12, 0.15), M["plastic"], 0.05, name="fbumper")
+    box((0, by + 0.02, 0.36), (Wd * 0.9, 0.12, 0.15), M["chrome"] if style == "mini" else M["plastic"], 0.05, name="fbumper")
     rby = surf(0, 0.4, False)
-    box((0, rby - 0.02, 0.4), (Wd * 0.9, 0.12, 0.15), M["plastic"], 0.05, name="rbumper")
-    fy = by - 0.045; ry = rby + 0.045
+    box((0, rby - 0.02, 0.4), (Wd * 0.9, 0.12, 0.15), M["chrome"] if style == "mini" else M["plastic"], 0.05, name="rbumper")
+    fy = by - 0.045
     quad([(-0.26, fy, 0.31), (0.26, fy, 0.31), (0.26, fy, 0.42), (-0.26, fy, 0.42)], M["plate"], name="fplate")
     ry2 = surf(0, 0.58, False) + 0.005
     quad([(0.26, ry2, 0.52), (-0.26, ry2, 0.52), (-0.26, ry2, 0.63), (0.26, ry2, 0.63)], M["plate"],
          uv=((0, 0), (1, 0), (1, 1), (0, 1)), name="rplate")
-    # interior seen through the glass
-    for sx in (-0.35, 0.35):
-        box((sx, -0.05, 0.46), (0.5, 0.5, 0.13), M["cloth"], 0.04, name="seat")
-        box((sx, 0.2, 0.78), (0.48, 0.12, 0.6), M["cloth"], 0.04, name="seatback", rot=Matrix.Rotation(-0.2, 3, "X"))
-    box((0, 0.65, 0.46), (1.3, 0.5, 0.13), M["cloth"], 0.04, name="rearseat")
-    box((0, 0.88, 0.76), (1.3, 0.12, 0.55), M["cloth"], 0.04, name="rearback")
+    # interior seen through the glass (positions follow the windscreen)
+    dash_y = -L / 2 + (ws0 + 0.02) * L + 0.12
+    seat_y = dash_y + 0.63
+    sxx = 0.35 * kx
+    for sx in (-sxx, sxx):
+        box((sx, seat_y, 0.46), (0.5 * kx, 0.5, 0.13), M["cloth"], 0.04, name="seat")
+        box((sx, seat_y + 0.25, 0.78), (0.48 * kx, 0.12, 0.6), M["cloth"], 0.04, name="seatback", rot=Matrix.Rotation(-0.2, 3, "X"))
+    rear_y = min(seat_y + 0.7, -L / 2 + (rf0 - 0.02) * L)
+    box((0, rear_y, 0.46), (1.3 * kx, 0.5, 0.13), M["cloth"], 0.04, name="rearseat")
+    box((0, rear_y + 0.23, 0.76), (1.3 * kx, 0.12, 0.55), M["cloth"], 0.04, name="rearback")
     # definition: chrome belt line, black window surrounds and pillars, roof drip rails, rubber side moulding
     for sd in (1, -1):
         def side_x(s, inset):
             hit = tree.ray_cast(Vector((sd * 3.0, -L / 2 + s * L, zb(s) + 0.012)), Vector((-sd, 0, 0)))
             return (hit[0].x if hit[0] is not None else sd * (width(s) / 2 - 0.05)) + sd * inset
-        belt = [Vector((side_x(s, 0.006), -L / 2 + s * L, zb(s) + 0.012)) for s in [0.32 + 0.48 * k / 16 for k in range(17)]]
+        belt = [Vector((side_x(s, 0.006), -L / 2 + s * L, zb(s) + 0.012)) for s in [ws0 + 0.03 + (rf1 - ws0 - 0.1) * k / 16 for k in range(17)]]
         tube(belt, 0.012, M["chrome"], 6, "beltline")
-        for s_c, wdt in ((0.585, 0.07), (0.345, 0.05), (0.79, 0.06)):
+        for s_c, wdt in ((S["B"], 0.07), (S["A"] - 0.005, 0.05), (S["C"], 0.06)):
             yy = -L / 2 + s_c * L
             r = roof(s_c)
             if r is None:
@@ -353,25 +388,31 @@ def build_car(paint):
             if hit[0] is not None:
                 box((hit[0].x + sd * 0.004, yy, (zb(s_c) + r) / 2), (0.012, wdt, r - zb(s_c) - 0.06), M["plastic"], name="pillar")
         drip = []
-        for s_r in [0.36 + 0.4 * k / 14 for k in range(15)]:
+        for s_r in [ws1 - 0.1 + (rf0 - ws1 + 0.14) * k / 14 for k in range(15)]:
             r = roof(s_r)
+            if r is None:
+                continue
             hit = tree.ray_cast(Vector((sd * 3.0, -L / 2 + s_r * L, r - 0.035)), Vector((-sd, 0, 0)))
             if hit[0] is not None:
                 drip.append(hit[0] + Vector((sd * 0.006, 0, 0)))
         if len(drip) > 2:
             tube(drip, 0.01, M["plastic"], 6, "driprail")
-        for (y0, y1) in ((-0.95, -0.47), (-0.42, 0.1), (0.15, 0.64), (0.7, 1.0)):
+        for (y0, y1) in ((-L / 2 + 0.95 * ky * 1.0, -0.47 * ky), (-0.42 * ky, 0.1 * ky), (0.15 * ky, 0.64 * ky), (0.7 * ky, L / 2 - 0.9 * ky)):
+            if y1 - y0 < 0.1:
+                continue
             hit = tree.ray_cast(Vector((sd * 3.0, (y0 + y1) / 2, 0.6)), Vector((-sd, 0, 0)))
             if hit[0] is not None:
                 box((hit[0].x + sd * 0.012, (y0 + y1) / 2, 0.6), (0.025, y1 - y0, 0.045), M["plastic"], 0.008, name="moulding")
         hit = tree.ray_cast(Vector((sd * 3.0, 0.0, 0.27)), Vector((-sd, 0, 0)))
         if hit[0] is not None:
-            box((hit[0].x, 0.0, 0.27), (0.04, 1.75, 0.1), M["plastic"], 0.02, name="rocker")
-    box((0, -0.68, 0.88), (1.45, 0.32, 0.18), M["plastic"], 0.05, name="dash")
+            box((hit[0].x, 0.0, 0.27), (0.04, (wy * 2 - wr * 2 - 0.25), 0.1), M["plastic"], 0.02, name="rocker")
+    box((0, dash_y, 0.88), (1.45 * kx, 0.32, 0.18), M["plastic"], 0.05, name="dash")
     tl = 0.35  # steering wheel tilted towards the driver
-    tube([Vector((-0.35 + 0.17 * math.cos(a), -0.5 + 0.17 * math.sin(a) * math.sin(tl), 1.0 + 0.17 * math.sin(a) * math.cos(tl)))
+    swy = dash_y + 0.18
+    tube([Vector((-sxx + 0.17 * math.cos(a), swy + 0.17 * math.sin(a) * math.sin(tl), 1.0 + 0.17 * math.sin(a) * math.cos(tl)))
           for a in [2 * math.pi * k / 24 for k in range(25)]], 0.018, M["plastic"], 8, "steer")
-    tube([Vector((-0.35, -0.5, 1.0)), Vector((-0.35, -0.7, 0.8))], 0.025, M["plastic"], 8, "column")
+    tube([Vector((-sxx, swy, 1.0)), Vector((-sxx, swy - 0.2, 0.8))], 0.025, M["plastic"], 8, "column")
+    print("CARGEOM", style, "seat_y", round(seat_y, 3), "steer_y", round(swy, 3), "sx", round(sxx, 3), "wheels", wy, "x", round(Wd / 2 - 0.13, 3))
     return M
 
 # ------------------------------------------------------------------ auto-rickshaw
@@ -678,7 +719,7 @@ for v in vlist:
         continue
     clear(); PARTS.clear()
     if t == "car":
-        build_car(col)
+        build_car(col, v.get("style", "sedan"))
     elif t == "rickshaw":
         build_rickshaw(col, hexc(TRIM.get(nm, "#ffcc00")))
     elif t == "bike":
@@ -686,7 +727,8 @@ for v in vlist:
     elif t == "truck":
         build_truck(col, ART.get(nm, "truck_art_0.png"))
     o = finish(os.path.join(OUT, nm + ".glb"))
-    if PREVIEW and t not in done_preview:
-        done_preview.add(t)
+    pkey = v.get("style", t)
+    if PREVIEW and pkey not in done_preview:
+        done_preview.add(pkey)
         size = {"car": (6.5, 2.4, 0.7), "rickshaw": (5.5, 2.2, 0.9), "bike": (3.6, 1.6, 0.55), "truck": (13, 4.5, 1.8)}[t]
-        preview(os.path.join(PREVIEW, t + ".png"), *size)
+        preview(os.path.join(PREVIEW, pkey + ".png"), *size)

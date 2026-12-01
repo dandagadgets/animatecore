@@ -13,6 +13,22 @@ const DEF := {
 		"hands": [Vector3(-0.44, 2.05, 2.72), Vector3(-0.76, 2.05, 2.72)], "feet": [Vector3(-0.5, 1.12, 2.85), Vector3(-0.72, 1.12, 2.85)]},
 }
 
+## Per-model overrides on top of DEF (body styles of the "car" type) and the names shown in showrooms.
+const STYLE_DEF := {
+	"sedan": {"len": 3.8, "wid": 1.7, "max": 27.0, "accel": 8.5, "seat": Vector3(-0.35, 0.0, -0.08),
+		"hands": [Vector3(-0.2, 1.0, 0.4), Vector3(-0.5, 1.0, 0.4)], "feet": [Vector3(-0.27, 0.32, 0.77), Vector3(-0.45, 0.32, 0.77)],
+		"wheels": [Vector3(0.72, 0, 1.22), Vector3(-0.72, 0, 1.22), Vector3(0.72, 0, -1.22), Vector3(-0.72, 0, -1.22)]},
+	"mini": {"len": 3.3, "wid": 1.42, "max": 23.0, "accel": 7.6, "turn": 2.0, "seat": Vector3(-0.29, 0.0, -0.11), "pass": Vector3(0.29, 0.0, -0.11),
+		"hands": [Vector3(-0.15, 1.0, 0.37), Vector3(-0.44, 1.0, 0.37)], "feet": [Vector3(-0.21, 0.32, 0.74), Vector3(-0.37, 0.32, 0.74)],
+		"wheels": [Vector3(0.58, 0, 1.0), Vector3(-0.58, 0, 1.0), Vector3(0.58, 0, -1.0), Vector3(-0.58, 0, -1.0)]},
+	"hatch": {"len": 3.4, "wid": 1.5, "max": 25.0, "accel": 8.2, "turn": 1.95, "seat": Vector3(-0.31, 0.0, -0.15), "pass": Vector3(0.31, 0.0, -0.15),
+		"hands": [Vector3(-0.16, 1.0, 0.32), Vector3(-0.46, 1.0, 0.32)], "feet": [Vector3(-0.23, 0.32, 0.7), Vector3(-0.39, 0.32, 0.7)],
+		"wheels": [Vector3(0.62, 0, 1.08), Vector3(-0.62, 0, 1.08), Vector3(0.62, 0, -1.08), Vector3(-0.62, 0, -1.08)]},
+}
+const MODEL_NAMES := {"sedan": "Sitara 1300", "mini": "Rangeela 800", "hatch": "Chirya 660", "rickshaw": "Qismat Rickshaw",
+	"bike": "Toofan 70", "truck": "Dildar Truck"}
+var model_meta := {}   # model name -> models.json entry
+
 class Vehicle:
 	var type := ""
 	var def: Dictionary
@@ -31,6 +47,8 @@ class Vehicle:
 	var bumped := 0.0
 	var lights: Array = []
 	var radius := 1.0
+	var model := ""
+	var style := ""
 	var vel := Vector2.ZERO      # world-space velocity (x, z): lets the car slide a little instead of turning on rails
 	var slip := 0.0              # sideways speed, for tyre sounds / effects
 
@@ -47,17 +65,25 @@ func setup(parent: Node3D, w: WorldData, g, models_json: Dictionary) -> void:
 	root.name = "Vehicles"
 	parent.add_child(root)
 	for v in models_json["vehicles"]:
+		model_meta[v["name"]] = v
 		var t: String = v["type"]
 		if not models.has(t):
 			models[t] = []
 		models[t].append(v["name"])
 
-func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic: bool = false) -> Vehicle:
+func add(type: String, x: float, z: float, h: float, variant: int = -1, traffic: bool = false, model_name: String = "") -> Vehicle:
 	var v := Vehicle.new()
 	v.type = type
 	v.def = DEF[type]
 	var names: Array = models[type]
 	var nm: String = names[variant % names.size()] if variant >= 0 else U.pick(names)
+	if model_name != "":
+		nm = model_name
+	v.model = nm
+	v.style = str(model_meta.get(nm, {}).get("style", "sedan" if type == "car" else type))
+	if STYLE_DEF.has(v.style):
+		v.def = DEF[type].duplicate()
+		v.def.merge(STYLE_DEF[v.style], true)
 	v.node = Node3D.new()
 	var inst: Node3D = load("res://assets/models/vehicles/%s.glb" % nm).instantiate()
 	v.node.add_child(inst)
@@ -113,7 +139,7 @@ func _contact_shadow(v: Vehicle) -> void:
 	body.lower_fade = 0.2
 	body.cull_mask = 1  # only the ground, not the vehicle itself
 	v.node.add_child(body)
-	var wheels: Array = {
+	var wheels: Array = v.def["wheels"] if v.def.has("wheels") else {
 		"car": [Vector3(0.72, 0, 1.22), Vector3(-0.72, 0, 1.22), Vector3(0.72, 0, -1.22), Vector3(-0.72, 0, -1.22)],
 		"rickshaw": [Vector3(0, 0, 1.05), Vector3(0.62, 0, -0.85), Vector3(-0.62, 0, -0.85)],
 		"bike": [Vector3(0, 0, 0.66), Vector3(0, 0, -0.63)],
