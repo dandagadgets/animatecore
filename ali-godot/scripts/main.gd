@@ -27,6 +27,7 @@ var weather := Weather.new()
 var detail := StreetDetail.new()
 var facades := FacadeDetail.new()
 var shops := Shops.new()
+var interiors := Interiors.new()
 var hud: Hud
 var audio: AudioMgr
 var cam: Camera3D
@@ -106,6 +107,7 @@ func _ready() -> void:
 	npcs.build_pigeons(W.data["pigeonSpots"])
 	make_ali()
 	missions.setup(self, self)
+	interiors.setup(self, self)
 	load_game()
 	set_quality(quality)
 	mode = "title"
@@ -295,6 +297,7 @@ func exit_vehicle(force: bool = false) -> void:
 func interactions() -> Array:
 	var out: Array = missions.interactions()
 	out.append_array(shops.interactions())
+	out.append_array(interiors.interactions())
 	var P := W.places
 	var dh: Dictionary = P["dhaba"]
 	out.append({"x": dh["x"], "z": dh["z"], "r": 3.0, "label": "Chai piyo (Rs 30)", "act": buy.bind(30, "chai"), "veh": false})
@@ -479,6 +482,7 @@ func _process(dt: float) -> void:
 		var running := p.vehicle != null or Vector2(p.vx, p.vz).length() > 5.0
 		npcs.update_pigeons(dt, time, p.x, p.z, running)
 		scen.update(time)
+		interiors.update(dt)
 		missions.update(dt, time)
 	if mode == "cricket":
 		p.model.root.position = Vector3(p.x, 0.06, p.z)
@@ -644,6 +648,27 @@ func _test_hooks() -> void:
 		_run_drive_test()
 	if args["test"] == "shops" and test_frames == 5:
 		_run_shop_test()
+	if args["test"] == "interiors" and test_frames == 5:
+		var d: Array = interiors.doors[0]
+		player.x = d[0].x; player.z = d[0].y
+		var it = pick_interaction()
+		print("TEST interiors doors=%d near_door=%s" % [interiors.doors.size(), it["label"] if it != null else "none"])
+		interiors.enter(0)
+		var it2 = pick_interaction()
+		print("TEST inside=%s at %.0f,%.0f prompt=%s" % [interiors.inside, player.x, player.z, it2["label"] if it2 != null else "none"])
+		interiors.leave()
+		print("TEST outside again=%s blocked=%s" % [not interiors.inside, W.blocked(player.x, player.z, 0.3)])
+		get_tree().quit()
+	if args["test"] == "punch" and test_frames == 5:
+		var q = npcs.peds[0]
+		q.state = "walk"
+		q.x = player.x + sin(player.heading) * 0.9; q.z = player.z + cos(player.heading) * 0.9
+		player.model.punch()
+		for i in 10:
+			player.model.anim(0.03, 0.0, "idle", time)
+		var n: int = npcs.punch_hit(player.x, player.z, player.heading)
+		print("TEST punch hit=%d ped_state=%s hd=%s" % [n, q.state, player.model.hd])
+		get_tree().quit()
 		get_tree().quit()
 
 func _sim(n: int) -> void:

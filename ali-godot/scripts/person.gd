@@ -269,7 +269,7 @@ static func _tune_hd(mesh: Mesh) -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.roughness = 0.5
-			mat.specular = 0.6
+			mat.metallic_specular = 0.6
 		elif "facehair" in n or n.ends_with("_eyebrows") or n.ends_with("_eyelashes"):
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.alpha_scissor_threshold = 0.35
