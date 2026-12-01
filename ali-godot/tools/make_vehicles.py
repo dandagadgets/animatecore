@@ -348,7 +348,11 @@ def build_car(paint, style="sedan"):
             box((sd * (Wd / 2 + 0.005), yy, h1 - 0.06), (0.02, 0.14, 0.025), M["chrome"], 0.008, name="handle")
         # door lines
         for yy in (-0.43 * ky, -L / 2 + S["B"] * L, 0.66 * ky):
-            box((sd * (Wd / 2 + 0.003), yy, 0.6), (0.006, 0.006, 0.62), M["dark"], name="seam")
+            sy = (yy + L / 2) / L
+            ztop = zb(min(max(sy, 0.0), 1.0)) - 0.02
+            hit = tree.ray_cast(Vector((sd * 3.0, yy, (0.3 + ztop) / 2)), Vector((-sd, 0, 0)))
+            if hit[0] is not None:
+                box((hit[0].x + sd * 0.002, yy, (0.3 + ztop) / 2), (0.008, 0.008, ztop - 0.3), M["dark"], name="seam")
     gy = surf(0, lz)
     box((0, gy, lz), (0.6 * kx, 0.05, 0.13), M["plastic"], 0.02, name="grille")
     for k in range(4):
@@ -379,16 +383,8 @@ def build_car(paint, style="sedan"):
             return (hit[0].x if hit[0] is not None else sd * (width(s) / 2 - 0.05)) + sd * inset
         belt = [Vector((side_x(s, 0.006), -L / 2 + s * L, zb(s) + 0.012)) for s in [ws0 + 0.03 + (rf1 - ws0 - 0.1) * k / 16 for k in range(17)]]
         tube(belt, 0.012, M["chrome"], 6, "beltline")
-        for s_c, wdt in ((S["B"], 0.07), (S["A"] - 0.005, 0.05), (S["C"], 0.06)):
-            yy = -L / 2 + s_c * L
-            r = roof(s_c)
-            if r is None:
-                continue
-            hit = tree.ray_cast(Vector((sd * 3.0, yy, (zb(s_c) + r) / 2)), Vector((-sd, 0, 0)))
-            if hit[0] is not None:
-                box((hit[0].x + sd * 0.004, yy, (zb(s_c) + r) / 2), (0.012, wdt, r - zb(s_c) - 0.06), M["plastic"], name="pillar")
         drip = []
-        for s_r in [ws1 - 0.1 + (rf0 - ws1 + 0.14) * k / 14 for k in range(15)]:
+        for s_r in [ws1 + 0.01 + (rf0 - ws1 - 0.03) * k / 14 for k in range(15)]:
             r = roof(s_r)
             if r is None:
                 continue
@@ -406,7 +402,50 @@ def build_car(paint, style="sedan"):
         hit = tree.ray_cast(Vector((sd * 3.0, 0.0, 0.27)), Vector((-sd, 0, 0)))
         if hit[0] is not None:
             box((hit[0].x, 0.0, 0.27), (0.04, (wy * 2 - wr * 2 - 0.25), 0.1), M["plastic"], 0.02, name="rocker")
-    box((0, dash_y, 0.88), (1.45 * kx, 0.32, 0.18), M["plastic"], 0.05, name="dash")
+    box((0, dash_y + 0.05, h1 - 0.11), (1.4 * kx, 0.3, 0.16), M["plastic"], 0.05, name="dash")
+    seal = mat("seal", (0.02, 0.02, 0.022), 0.6)
+    def side_pt(sd, s_, z_, out=0.004):
+        hit = tree.ray_cast(Vector((sd * 3.0, -L / 2 + s_ * L, z_)), Vector((-sd, 0, 0)))
+        return None if hit[0] is None else hit[0] + Vector((sd * out, 0, 0))
+    def top_pt(x_, s_, out=0.004):
+        hit = tree.ray_cast(Vector((x_, -L / 2 + s_ * L, 3.0)), Vector((0, 0, -1)))
+        return None if hit[0] is None else hit[0] + hit[1] * out
+    def seal_loop(pts):
+        pts = [p for p in pts if p is not None]
+        if len(pts) > 3:
+            tube(pts + [pts[0]], 0.016, seal, 6, "seal")
+    for sd in (1, -1):
+        # side windows: front door and rear door (or rear quarter)
+        for a0, a1 in ((S["A"] + 0.004, S["B"] - 0.024), (S["B"] + 0.024, S["C"] - 0.004)):
+            loop = []
+            n = 10
+            for k in range(n + 1):           # along the bottom (belt line)
+                s_ = a0 + (a1 - a0) * k / n
+                loop.append(side_pt(sd, s_, zb(s_) + 0.035))
+            for k in range(1, 5):            # up the rear edge
+                z_ = zb(a1) + 0.035 + (roof(a1) - 0.03 - zb(a1) - 0.035) * k / 4
+                loop.append(side_pt(sd, a1, z_))
+            for k in range(n, -1, -1):       # along the top (under the roof)
+                s_ = a0 + (a1 - a0) * k / n
+                r_ = roof(s_)
+                if r_ is not None:
+                    loop.append(side_pt(sd, s_, r_ - 0.03))
+            for k in range(3, 0, -1):        # down the front edge
+                z_ = zb(a0) + 0.035 + ((roof(a0) or zb(a0) + 0.1) - 0.03 - zb(a0) - 0.035) * k / 4
+                loop.append(side_pt(sd, a0, z_))
+            seal_loop(loop)
+    # windscreen and rear window
+    for (a0, a1, lim) in ((ws0 + 0.012, ws1 - 0.004, Wd / 2 - 0.2 * kx), (rf0 + 0.012, rf1 - 0.012, Wd / 2 - 0.22 * kx)):
+        loop = []
+        for k in range(9):
+            loop.append(top_pt(-lim + 2 * lim * k / 8, a0))
+        for k in range(1, 6):
+            loop.append(top_pt(lim, a0 + (a1 - a0) * k / 6))
+        for k in range(8, -1, -1):
+            loop.append(top_pt(-lim + 2 * lim * k / 8, a1))
+        for k in range(5, 0, -1):
+            loop.append(top_pt(-lim, a0 + (a1 - a0) * k / 6))
+        seal_loop(loop)
     tl = 0.35  # steering wheel tilted towards the driver
     swy = dash_y + 0.18
     tube([Vector((-sxx + 0.17 * math.cos(a), swy + 0.17 * math.sin(a) * math.sin(tl), 1.0 + 0.17 * math.sin(a) * math.cos(tl)))
