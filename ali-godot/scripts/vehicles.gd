@@ -24,8 +24,8 @@ const STYLE_DEF := {
 	"van": {"len": 3.3, "wid": 1.42, "max": 21.0, "accel": 6.8, "turn": 1.9, "cam": 8.0, "seat": Vector3(-0.29, 0.28, 0.67), "pass": Vector3(0.29, 0.28, 0.67),
 		"hands": [Vector3(-0.15, 1.24, 1.15), Vector3(-0.44, 1.24, 1.15)], "feet": [Vector3(-0.21, 0.4, 1.42), Vector3(-0.37, 0.4, 1.42)],
 		"wheels": [Vector3(0.58, 0, 1.08), Vector3(-0.58, 0, 1.08), Vector3(0.58, 0, -1.08), Vector3(-0.58, 0, -1.08)]},
-	"hatch": {"len": 3.4, "wid": 1.5, "max": 25.0, "accel": 8.2, "turn": 1.95, "seat": Vector3(-0.31, 0.0, -0.15), "pass": Vector3(0.31, 0.0, -0.15),
-		"hands": [Vector3(-0.16, 1.0, 0.32), Vector3(-0.46, 1.0, 0.32)], "feet": [Vector3(-0.23, 0.32, 0.7), Vector3(-0.39, 0.32, 0.7)],
+	"hatch": {"len": 3.4, "wid": 1.5, "max": 25.0, "accel": 8.2, "turn": 1.95, "seat": Vector3(-0.31, 0.0, -0.1), "pass": Vector3(0.31, 0.0, -0.1),
+		"hands": [Vector3(-0.16, 1.0, 0.38), Vector3(-0.46, 1.0, 0.38)], "feet": [Vector3(-0.23, 0.32, 0.75), Vector3(-0.39, 0.32, 0.75)],
 		"wheels": [Vector3(0.62, 0, 1.08), Vector3(-0.62, 0, 1.08), Vector3(0.62, 0, -1.08), Vector3(-0.62, 0, -1.08)]},
 }
 const MODEL_NAMES := {"sedan": "Sitara 1300", "mini": "Rangeela 800", "hatch": "Chirya 660", "van": "Daaku Carry Dabba", "rickshaw": "Qismat Rickshaw",
@@ -171,8 +171,10 @@ func _tune_mat(mat: StandardMaterial3D) -> void:
 		mat.clearcoat_roughness = 0.12
 	elif n.begins_with("glass"):
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.05, 0.06, 0.07, 0.42)
-		mat.roughness = 0.03
+		# tinted, reflective glass: you see the driver, not the window frames on the far side
+		mat.albedo_color = Color(0.035, 0.045, 0.055, 0.8)
+		mat.roughness = 0.02
+		mat.metallic = 0.25
 		mat.metallic_specular = 0.9
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	elif n.begins_with("glow") or n.begins_with("tail") or n.begins_with("amber"):

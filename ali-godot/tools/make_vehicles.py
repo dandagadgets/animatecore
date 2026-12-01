@@ -227,15 +227,15 @@ def finish(path):
 #   mini    - "Rangeela 800": small, boxy, upright 800cc four-door of the kind that fills Pakistani streets
 #   hatch   - "Chirya 660": tall little five-door hatchback
 STYLES = {
-    "sedan": {"L": 3.8, "W": 1.7, "hood": (0.68, 0.94), "boot": (0.95, 0.87), "ws": (0.29, 0.47), "rf": (0.72, 0.88), "rh": 1.42,
-              "wy": 1.22, "wr": 0.3, "A": 0.35, "C": 0.79, "P": [0.585], "hatch": False, "box": False, "lamp": "twin",
+    "sedan": {"L": 3.8, "W": 1.7, "hood": (0.68, 0.94), "boot": (0.95, 0.87), "ws": (0.29, 0.43), "rf": (0.72, 0.88), "rh": 1.42,
+              "wy": 1.22, "wr": 0.3, "A": 0.33, "C": 0.79, "P": [0.585], "hatch": False, "box": False, "lamp": "twin",
               "seatz": 0.46, "steerz": 1.0},
     # small, light, very upright 800cc saloon: thin pillars, big glass, short stubby boot, little 12-inch wheels
     "mini": {"L": 3.3, "W": 1.4, "hood": (0.7, 0.86), "boot": (0.89, 0.86), "ws": (0.255, 0.395), "rf": (0.765, 0.865), "rh": 1.39,
              "wy": 1.06, "wr": 0.25, "A": 0.3, "C": 0.775, "P": [0.565], "hatch": False, "box": True, "lamp": "rect",
              "seatz": 0.46, "steerz": 1.0},
-    "hatch": {"L": 3.4, "W": 1.5, "hood": (0.68, 0.9), "boot": (0.93, 0.9), "ws": (0.29, 0.45), "rf": (0.88, 0.985), "rh": 1.46,
-              "wy": 1.08, "wr": 0.27, "A": 0.33, "C": 0.85, "P": [0.6], "hatch": True, "box": False, "lamp": "twin",
+    "hatch": {"L": 3.4, "W": 1.5, "hood": (0.68, 0.9), "boot": (0.93, 0.9), "ws": (0.275, 0.4), "rf": (0.88, 0.985), "rh": 1.46,
+              "wy": 1.08, "wr": 0.27, "A": 0.305, "C": 0.85, "P": [0.6], "hatch": True, "box": False, "lamp": "twin",
               "seatz": 0.46, "steerz": 1.0},
     # one-box microvan: flat nose, near-vertical windscreen, tall flat roof, sliding door, long side glass
     "van": {"L": 3.3, "W": 1.42, "hood": (0.92, 0.98), "boot": (0.97, 0.95), "ws": (0.04, 0.14), "rf": (0.975, 0.997), "rh": 1.86,
@@ -308,6 +308,14 @@ def build_car(paint, style="sedan"):
         for v in liner.data.vertices:
             if v.co.z < wz - 0.05:
                 v.co.z = wz - 0.05
+    # A-pillar width: side glass starts this far behind the windscreen edge, so the pillar is part of the body
+    pw = 0.085 / L
+    def glass_top(s):
+        r1 = roof(s)
+        r2 = roof(max(s - pw, ws0))
+        if r1 is None:
+            return -1.0
+        return min(r1, r2 if r2 is not None else r1) - 0.03
     # glass: windows are the greenhouse faces that aren't pillars
     body.data.materials.append(M["glass"])
     gi = 1
@@ -318,7 +326,7 @@ def build_car(paint, style="sedan"):
         if r is None or c.z < zb(s) + 0.035:
             continue
         side = abs(p.normal.x) > 0.55
-        if side and c.z < r - 0.03:
+        if side and c.z < glass_top(s):
             pillar = s < S["A"] or s > S["C"] or any(abs(s - q) < 0.022 for q in S["P"])
             if not pillar:
                 p.material_index = gi
@@ -341,7 +349,9 @@ def build_car(paint, style="sedan"):
     for sd in (1, -1):
         lx = 0.52 * kx
         hy = surf(sd * lx, lz)
-        if S["lamp"] == "rect":
+        if style == "van":
+            pass  # the van has its own lamp band, built below
+        elif S["lamp"] == "rect":
             # square lamps, very much of their era
             box((sd * lx, hy + 0.01, lz), (0.3, 0.06, 0.18), M["chrome"], 0.02, name="bezel")
             box((sd * lx, hy - 0.02, lz), (0.26, 0.04, 0.14), M["glow"], 0.02, name="headlight")
@@ -351,7 +361,8 @@ def build_car(paint, style="sedan"):
             for dx in (-0.075 * kx, 0.075 * kx):
                 cyl((sd * lx + dx, hy - 0.03, lz), (0, 1, 0), 0.052, 0.02, M["chrome"], 20, "reflector")
                 cyl((sd * lx + dx, hy - 0.04, lz), (0, 1, 0), 0.044, 0.012, M["glow"], 20, "headlight")
-        box((sd * 0.62 * kx, surf(sd * 0.62 * kx, lz - 0.14) - 0.01, lz - 0.14), (0.1, 0.05, 0.05), M["amber"], 0.01, name="indicator")
+        if style != "van":
+            box((sd * 0.62 * kx, surf(sd * 0.62 * kx, lz - 0.14) - 0.01, lz - 0.14), (0.1, 0.05, 0.05), M["amber"], 0.01, name="indicator")
         tlx = 0.55 * kx
         ty = surf(sd * tlx, tz, False)
         box((sd * tlx, ty - 0.005, tz), (0.4 * kx, 0.05, 0.16), M["chrome"], 0.02, name="tailbezel")
@@ -376,14 +387,41 @@ def build_car(paint, style="sedan"):
             if hit[0] is not None:
                 box((hit[0].x + sd * 0.002, yy, (0.3 + ztop) / 2), (0.008, 0.008, ztop - 0.3), M["dark"], name="seam")
     gy = surf(0, lz)
-    box((0, gy, lz), (0.6 * kx, 0.05, 0.13), M["plastic"], 0.02, name="grille")
-    for k in range(4):
-        box((0, gy - 0.027, lz - 0.045 + k * 0.03), (0.58 * kx, 0.01, 0.008), M["chrome"], name="grillebar")
+    if style == "van":
+        # one wide black band across the nose holding big rectangular lamps, with a slatted grille between them
+        bz = lz
+        band_y = gy - 0.02
+        box((0, band_y, bz), (Wd - 0.08, 0.05, 0.27), M["plastic"], 0.03, name="lampband")
+        for sd in (1, -1):
+            box((sd * 0.47, band_y - 0.03, bz), (0.36, 0.03, 0.2), M["chrome"], 0.02, name="lampbezel")
+            box((sd * 0.47, band_y - 0.045, bz), (0.32, 0.02, 0.16), M["glow"], 0.015, name="headlight")
+            box((sd * 0.47, band_y - 0.05, bz), (0.012, 0.01, 0.15), M["chrome"], name="lampdivider")
+            box((sd * (Wd / 2 - 0.03), band_y + 0.06, bz), (0.05, 0.12, 0.16), M["amber"], 0.015, name="sideindicator")
+        box((0, band_y - 0.03, bz), (0.5, 0.03, 0.2), M["dark"], 0.01, name="grille")
+        for k in range(5):
+            box((0, band_y - 0.05, bz - 0.07 + k * 0.035), (0.48, 0.015, 0.012), M["chrome"], name="grillebar")
+        # rounded roof brow over the windscreen
+        r_s = ws1 + 0.004
+        brow = []
+        for k in range(17):
+            x_ = -Wd / 2 + 0.07 + (Wd - 0.14) * k / 16
+            hit = tree.ray_cast(Vector((x_, -L / 2 + r_s * L, 3.0)), Vector((0, 0, -1)))
+            if hit[0] is not None:
+                brow.append(hit[0] + Vector((0, -0.02, 0.01)))
+        if len(brow) > 3:
+            tube(brow, 0.045, M["paint"], 10, "brow")
+    else:
+        box((0, gy, lz), (0.6 * kx, 0.05, 0.13), M["plastic"], 0.02, name="grille")
+        for k in range(4):
+            box((0, gy - 0.027, lz - 0.045 + k * 0.03), (0.58 * kx, 0.01, 0.008), M["chrome"], name="grillebar")
     by = surf(0, 0.36)
     rby = surf(0, 0.4, False)
     if style == "van":
         # wide black wrap-around bumpers, a black skirt along each side and the sliding-door rail
-        box((0, by + 0.03, 0.36), (Wd + 0.04, 0.16, 0.2), M["plastic"], 0.04, name="fbumper")
+        box((0, by + 0.04, 0.4), (Wd + 0.05, 0.2, 0.3), M["plastic"], 0.05, name="fbumper")
+        for sd in (1, -1):
+            cyl((sd * 0.5, by - 0.065, 0.42), (0, 1, 0), 0.045, 0.02, M["chrome"], 16, "foglamp")
+            cyl((sd * 0.5, by - 0.072, 0.42), (0, 1, 0), 0.036, 0.01, M["glow"], 16, "fog")
         for sd in (1, -1):
             box((sd * (Wd / 2 - 0.02), by + 0.22, 0.36), (0.08, 0.3, 0.2), M["plastic"], 0.03, name="fbumpercorner")
             box((sd * (Wd / 2 - 0.02), rby - 0.2, 0.38), (0.08, 0.28, 0.2), M["plastic"], 0.03, name="rbumpercorner")
@@ -397,8 +435,9 @@ def build_car(paint, style="sedan"):
     else:
         box((0, by + 0.02, 0.36), (Wd * 0.9, 0.12, 0.15), M["chrome"] if style == "mini" else M["plastic"], 0.05, name="fbumper")
         box((0, rby - 0.02, 0.4), (Wd * 0.9, 0.12, 0.15), M["chrome"] if style == "mini" else M["plastic"], 0.05, name="rbumper")
-    fy = by - 0.045
-    quad([(-0.26, fy, 0.31), (0.26, fy, 0.31), (0.26, fy, 0.42), (-0.26, fy, 0.42)], M["plate"], name="fplate")
+    fy = by - (0.065 if style == "van" else 0.045)
+    pz = 0.37 if style == "van" else 0.31
+    quad([(-0.26, fy, pz), (0.26, fy, pz), (0.26, fy, pz + 0.11), (-0.26, fy, pz + 0.11)], M["plate"], name="fplate")
     ry2 = surf(0, 0.58, False) + 0.005
     quad([(0.26, ry2, 0.52), (-0.26, ry2, 0.52), (-0.26, ry2, 0.63), (0.26, ry2, 0.63)], M["plate"],
          uv=((0, 0), (1, 0), (1, 1), (0, 1)), name="rplate")
@@ -467,11 +506,11 @@ def build_car(paint, style="sedan"):
             for k in range(1, 5):            # up the rear edge
                 z_ = zb(a1) + 0.035 + (roof(a1) - 0.03 - zb(a1) - 0.035) * k / 4
                 loop.append(side_pt(sd, a1, z_))
-            for k in range(n, -1, -1):       # along the top (under the roof)
+            for k in range(n, -1, -1):       # along the top (under the roof / behind the A-pillar)
                 s_ = a0 + (a1 - a0) * k / n
-                r_ = roof(s_)
-                if r_ is not None:
-                    loop.append(side_pt(sd, s_, r_ - 0.03))
+                gt = glass_top(s_)
+                if gt > zb(s_) + 0.05:
+                    loop.append(side_pt(sd, s_, gt))
             for k in range(3, 0, -1):        # down the front edge
                 z_ = zb(a0) + 0.035 + ((roof(a0) or zb(a0) + 0.1) - 0.03 - zb(a0) - 0.035) * k / 4
                 loop.append(side_pt(sd, a0, z_))
