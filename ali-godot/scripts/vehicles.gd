@@ -18,14 +18,17 @@ const STYLE_DEF := {
 	"sedan": {"len": 3.8, "wid": 1.7, "max": 27.0, "accel": 8.5, "seat": Vector3(-0.35, 0.0, -0.08),
 		"hands": [Vector3(-0.2, 1.0, 0.4), Vector3(-0.5, 1.0, 0.4)], "feet": [Vector3(-0.27, 0.32, 0.77), Vector3(-0.45, 0.32, 0.77)],
 		"wheels": [Vector3(0.72, 0, 1.22), Vector3(-0.72, 0, 1.22), Vector3(0.72, 0, -1.22), Vector3(-0.72, 0, -1.22)]},
-	"mini": {"len": 3.3, "wid": 1.42, "max": 23.0, "accel": 7.6, "turn": 2.0, "seat": Vector3(-0.29, 0.0, -0.11), "pass": Vector3(0.29, 0.0, -0.11),
-		"hands": [Vector3(-0.15, 1.0, 0.37), Vector3(-0.44, 1.0, 0.37)], "feet": [Vector3(-0.21, 0.32, 0.74), Vector3(-0.37, 0.32, 0.74)],
-		"wheels": [Vector3(0.58, 0, 1.0), Vector3(-0.58, 0, 1.0), Vector3(0.58, 0, -1.0), Vector3(-0.58, 0, -1.0)]},
+	"mini": {"len": 3.3, "wid": 1.4, "max": 23.0, "accel": 7.6, "turn": 2.0, "seat": Vector3(-0.29, 0.0, -0.06), "pass": Vector3(0.29, 0.0, -0.06),
+		"hands": [Vector3(-0.14, 1.0, 0.42), Vector3(-0.43, 1.0, 0.42)], "feet": [Vector3(-0.21, 0.32, 0.79), Vector3(-0.37, 0.32, 0.79)],
+		"wheels": [Vector3(0.57, 0, 1.06), Vector3(-0.57, 0, 1.06), Vector3(0.57, 0, -1.06), Vector3(-0.57, 0, -1.06)]},
+	"van": {"len": 3.3, "wid": 1.42, "max": 21.0, "accel": 6.8, "turn": 1.9, "cam": 8.0, "seat": Vector3(-0.29, 0.28, 0.67), "pass": Vector3(0.29, 0.28, 0.67),
+		"hands": [Vector3(-0.15, 1.24, 1.15), Vector3(-0.44, 1.24, 1.15)], "feet": [Vector3(-0.21, 0.4, 1.42), Vector3(-0.37, 0.4, 1.42)],
+		"wheels": [Vector3(0.58, 0, 1.08), Vector3(-0.58, 0, 1.08), Vector3(0.58, 0, -1.08), Vector3(-0.58, 0, -1.08)]},
 	"hatch": {"len": 3.4, "wid": 1.5, "max": 25.0, "accel": 8.2, "turn": 1.95, "seat": Vector3(-0.31, 0.0, -0.15), "pass": Vector3(0.31, 0.0, -0.15),
 		"hands": [Vector3(-0.16, 1.0, 0.32), Vector3(-0.46, 1.0, 0.32)], "feet": [Vector3(-0.23, 0.32, 0.7), Vector3(-0.39, 0.32, 0.7)],
 		"wheels": [Vector3(0.62, 0, 1.08), Vector3(-0.62, 0, 1.08), Vector3(0.62, 0, -1.08), Vector3(-0.62, 0, -1.08)]},
 }
-const MODEL_NAMES := {"sedan": "Sitara 1300", "mini": "Rangeela 800", "hatch": "Chirya 660", "rickshaw": "Qismat Rickshaw",
+const MODEL_NAMES := {"sedan": "Sitara 1300", "mini": "Rangeela 800", "hatch": "Chirya 660", "van": "Daaku Carry Dabba", "rickshaw": "Qismat Rickshaw",
 	"bike": "Toofan 70", "truck": "Dildar Truck"}
 var model_meta := {}   # model name -> models.json entry
 

@@ -118,7 +118,10 @@ func _ready() -> void:
 	if args.has("hour"):
 		hour = float(args["hour"])
 	if args.has("drive"):
-		var best = missions.nearest_free(args["drive"])
+		var dm: String = args["drive"]
+		var best = null if vehicles.model_meta.has(dm) else missions.nearest_free(dm)
+		if vehicles.model_meta.has(dm):
+			best = vehicles.add(str(vehicles.model_meta[dm]["type"]), player.x, player.z, cam_yaw, -1, false, dm)
 		if best == null:  # trucks only drive in traffic: park one here for the test shot
 			best = vehicles.add(args["drive"], player.x, player.z, cam_yaw)
 		if best != null:
