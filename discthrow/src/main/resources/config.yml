@@ -1,0 +1,211 @@
+# Discthrow - throw music discs like boomerangs.
+# Hold a disc and press your throw key. The disc flies out, uses its power, and comes back.
+
+# Can discs hit and use their powers on other players? (World PvP must also be on.)
+pvp: true
+# Can discs hit your own tamed pets?
+hit-own-pets: false
+
+# Throw key for players who never picked one. Players choose their own with /discthrow key.
+#   swap              - F (Swap Item With Offhand)
+#   drop              - Q (Drop Item); dropping from an inventory screen still drops normally
+#   right_click       - Use / right-click (jukeboxes still take discs)
+#   sneak_right_click - Sneak + right-click
+default-key: swap
+# Keys players may choose from.
+allowed-keys: [swap, drop, right_click, sneak_right_click]
+
+# Show the disc's power and throw key in the action bar when you select a disc.
+hold-hint: true
+
+boomerang:
+  # Blocks per tick the disc flies back at (it speeds up the longer it is away).
+  return-speed: 1.4
+  # After this long in the air the disc drops to the ground where it is.
+  max-flight-seconds: 15
+
+# Otherside disc (Blink) teleports you to where it lands. Turn off to make it a plain disc.
+otherside-teleport: true
+
+# Offer the Discthrow texture pack to players when they join (and with /discthrow pack).
+# Upload DiscThrow-Pack.zip somewhere with a direct download link and paste it here.
+resource-pack:
+  enabled: false
+  url: ""
+  # SHA-1 of the zip (40 hex characters). Optional but lets clients cache it.
+  sha1: ""
+  # Kick players who decline the pack.
+  required: false
+  prompt: "Discthrow disc textures"
+
+# Per-disc stats. damage in half-hearts, speed in blocks per tick, range in blocks,
+# cooldown in seconds, knockback as a push strength. enabled: false makes a disc unthrowable.
+discs:
+  # Echo: Blinds the target with Darkness and slows it.
+  '13':
+    enabled: true
+    damage: 5
+    speed: 1.3
+    range: 24
+    cooldown: 6
+    knockback: 0.4
+  # Ricochet: Bounces on to up to 3 more targets.
+  cat:
+    enabled: true
+    damage: 4
+    speed: 1.5
+    range: 24
+    cooldown: 5
+    knockback: 0.3
+  # Quake: Shockwave on impact throws everything nearby into the air.
+  blocks:
+    enabled: true
+    damage: 6
+    speed: 1.1
+    range: 20
+    cooldown: 8
+    knockback: 0.2
+  # Updraft: Makes the target float up with Levitation.
+  chirp:
+    enabled: true
+    damage: 4
+    speed: 1.4
+    range: 24
+    cooldown: 6
+    knockback: 0.2
+  # Longshot: Very fast, very long range; hits harder the farther it flies.
+  far:
+    enabled: true
+    damage: 5
+    speed: 2.4
+    range: 48
+    cooldown: 7
+    knockback: 0.5
+  # Magnet: Pulls every mob around the impact point together.
+  mall:
+    enabled: true
+    damage: 4
+    speed: 1.2
+    range: 24
+    cooldown: 8
+    knockback: 0.0
+  # Lullaby: Puts the target to sleep: heavy Slowness and Weakness.
+  mellohi:
+    enabled: true
+    damage: 4
+    speed: 1.3
+    range: 24
+    cooldown: 6
+    knockback: 0.2
+  # Shadow: Blinds and dizzies the target.
+  stal:
+    enabled: true
+    damage: 5
+    speed: 1.4
+    range: 24
+    cooldown: 7
+    knockback: 0.3
+  # Triple: Throws three discs at once in a fan.
+  strad:
+    enabled: true
+    damage: 4
+    speed: 1.4
+    range: 22
+    cooldown: 7
+    knockback: 0.3
+  # Guardian: Each hit gives you Absorption and Resistance.
+  ward:
+    enabled: true
+    damage: 4
+    speed: 1.2
+    range: 22
+    cooldown: 10
+    knockback: 0.3
+  # Shatter: Blows up on impact (no block damage).
+  '11':
+    enabled: true
+    damage: 6
+    speed: 1.2
+    range: 22
+    cooldown: 9
+    knockback: 0.6
+  # Frostbite: Freezes the target solid.
+  wait:
+    enabled: true
+    damage: 5
+    speed: 1.3
+    range: 24
+    cooldown: 7
+    knockback: 0.2
+  # Blink: Teleports you to where the disc lands.
+  otherside:
+    enabled: true
+    damage: 3
+    speed: 1.8
+    range: 32
+    cooldown: 12
+    knockback: 0.2
+  # Sonic: A sonic blast that pierces through every target in its path.
+  '5':
+    enabled: true
+    damage: 7
+    speed: 2.0
+    range: 30
+    cooldown: 10
+    knockback: 0.6
+  # Inferno: Sets the target on fire.
+  pigstep:
+    enabled: true
+    damage: 5
+    speed: 1.4
+    range: 24
+    cooldown: 7
+    knockback: 0.4
+  # Lifesteal: Heals you for half the damage dealt.
+  relic:
+    enabled: true
+    damage: 6
+    speed: 1.3
+    range: 24
+    cooldown: 8
+    knockback: 0.3
+  # Thunder: Calls lightning down on the target.
+  creator:
+    enabled: true
+    damage: 6
+    speed: 1.5
+    range: 28
+    cooldown: 12
+    knockback: 0.4
+  # Harmony: Heals you and nearby players where it lands.
+  creator_music_box:
+    enabled: true
+    damage: 2
+    speed: 1.1
+    range: 20
+    cooldown: 12
+    knockback: 0.1
+  # Gale: A gust of wind that blasts everything away.
+  precipice:
+    enabled: true
+    damage: 4
+    speed: 1.6
+    range: 26
+    cooldown: 8
+    knockback: 1.8
+  # Sorrow: Poisons and slows the target.
+  tears:
+    enabled: true
+    damage: 5
+    speed: 1.3
+    range: 24
+    cooldown: 7
+    knockback: 0.3
+  # Hot Wings: Launches the target up in flames and speeds you up.
+  lava_chicken:
+    enabled: true
+    damage: 5
+    speed: 1.6
+    range: 24
+    cooldown: 8
+    knockback: 0.5

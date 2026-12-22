@@ -1,0 +1,20 @@
+name: Discthrow
+version: '${project.version}'
+main: com.discthrow.DiscThrowPlugin
+api-version: '1.21'
+description: 'Throw music discs like boomerangs. Every disc has its own throwing power.'
+folia-supported: false
+
+commands:
+  discthrow:
+    description: Discthrow commands.
+    usage: /<command> [key|list|pack|give|reload]
+    aliases: [dt, disc]
+
+permissions:
+  discthrow.use:
+    description: Throw discs and choose your throw key.
+    default: true
+  discthrow.admin:
+    description: Give discs and reload the config.
+    default: op
